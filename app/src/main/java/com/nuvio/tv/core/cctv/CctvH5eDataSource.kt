@@ -44,20 +44,16 @@ class CctvH5eDataSource(
     /** HLS 解密链工厂：包装上游 HTTP 工厂（Referer/UA 等 header 由上游配置）。
      *  直接嵌套在类上（而非 companion 内），保证跨文件 CctvH5eDataSource.Factory 可解析。 */
     class Factory(
-        private val upstreamFactory: DataSource.Factory,
-        var fatalDecryptListener: ((String) -> Unit)? = null
+        private val upstreamFactory: DataSource.Factory
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            CctvH5eDataSource(upstreamFactory.createDataSource()).apply {
-                onFatalDecrypt = fatalDecryptListener
-            }
+            CctvH5eDataSource(upstreamFactory.createDataSource())
     }
 
     private val transferListeners = ArrayList<TransferListener>(2)
     private var decryptedBuffer: ByteArray? = null
     private var bufferOffset = 0
     private var openedUri: Uri? = null
-    private var onFatalDecrypt: ((String) -> Unit)? = null
     // 上游 close() 后会清空响应头；HlsParameterSetInitDataSource 在 open 返回后读取，
     // 故在 close 前快照一份，避免靠 Content-Type 识别的播放列表拿到空头。
     private var cachedResponseHeaders: Map<String, List<String>> = emptyMap()
@@ -108,8 +104,7 @@ class CctvH5eDataSource(
                     "fail#$fails ok=${decryptOkCount.get()} native=${reason ?: "unknown"}")
                 if (fails >= TRAP_FAIL_LIMIT) {
                     // 确定性失败：抛非 IOException 让 media3 作为 source error 尽快上抛，
-                    // 并通知宿主回退，避免无限快速重试。
-                    onFatalDecrypt?.invoke(key)
+                    // 避免无限快速重试；不触发 addon 代理回退（回退是 addon 层的行为）。
                     throw RuntimeException("H5e decrypt rejected segment repeatedly: $key")
                 }
                 throw H5eDecryptException("H5e decrypt rejected segment")

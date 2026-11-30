@@ -82,8 +82,6 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
     // Called on a loader thread with the url a progressive stream opened at after a redirect.
     @Volatile var onStreamRedirected: ((requestedUrl: String, resolvedUrl: String) -> Unit)? = null
-    /** 央视 h5e 原生解密确定性失败（同段三连 trap）时触发，参数为失败分片 URI。 */
-    @Volatile var onFatalH5eDecrypt: ((failedUri: String) -> Unit)? = null
 
     // Takes the caller's context because this factory only holds the application one, which ignores the in-app language.
     fun vodCacheStateLabel(context: Context): String = when {
@@ -125,6 +123,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     var useParallelConnections: Boolean = PlayerSettings.DEFAULT_USE_PARALLEL_CONNECTIONS
     var parallelConnectionCount: Int = PlayerSettings.DEFAULT_PARALLEL_CONNECTION_COUNT
     var parallelChunkSizeKb: Int = PlayerSettings.DEFAULT_PARALLEL_CHUNK_SIZE_KB
+    // 央视 h5e：运行时开关（设置-播放-播放基础）。默认开；关闭后不注入原生解密。
+    var cctvH5eDecryptEnabled: Boolean = true
     // Gated by the parallel network toggle because its only use is the native memory argument to
     // the chunk data source, which nothing else builds.
     var nuvioPerformanceModeEnabled: Boolean = PlayerSettings.DEFAULT_NUVIO_PERFORMANCE_MODE_ENABLED
@@ -233,7 +233,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // 顺序：网络 → DefaultDataSource → CctvH5eDataSource（TS 解密/清单透传）
         //       → HlsParameterSetInitDataSource → HlsMediaSource。
         // 解密必须在 HlsParameterSetInitDataSource 读首个 TS 之前完成，故包在其内层。
-        val useCctvH5e = isHls && h5eEncrypted && com.nuvio.tv.BuildConfig.CCTV_H5E_DECRYPT_ENABLED
+        val useCctvH5e = isHls && h5eEncrypted &&
+            com.nuvio.tv.BuildConfig.CCTV_H5E_DECRYPT_ENABLED && cctvH5eDecryptEnabled
         val httpDataSourceFactory = if (isHls || isDash) {
             val adaptiveFactory = DefaultDataSource.Factory(
                 context,
@@ -244,8 +245,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             )
             val decryptFactory: androidx.media3.datasource.DataSource.Factory =
                 if (useCctvH5e) com.nuvio.tv.core.cctv.CctvH5eDataSource.Factory(
-                    adaptiveFactory,
-                    fatalDecryptListener = onFatalH5eDecrypt
+                    adaptiveFactory
                 ) else adaptiveFactory
             if (isHls) HlsParameterSetInitDataSource.Factory(decryptFactory) else decryptFactory
         } else {

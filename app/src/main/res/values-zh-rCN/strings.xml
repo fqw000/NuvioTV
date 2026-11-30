@@ -730,6 +730,8 @@
     <string name="playback_player_external">外部</string>
     <string name="playback_player_ask">每次都询问</string>
     <string name="playback_internal_player_engine">内置播放引擎</string>
+    <string name="playback_cctv_h5e_decrypt">央视 h5e 原生解密</string>
+    <string name="playback_cctv_h5e_decrypt_sub">在设备本地解密央视 h5e 加密流。关闭后不再解密，原加密地址将无法播放。</string>
     <string name="playback_engine_exoplayer">ExoPlayer</string>
     <string name="playback_engine_mvplayer">Libmpv (测试版)</string>
     <string name="playback_auto_switch_internal_player_on_error">启动错误时自动切换播放引擎</string>

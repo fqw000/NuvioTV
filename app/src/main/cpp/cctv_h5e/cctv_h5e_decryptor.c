@@ -373,7 +373,20 @@ void w2c_env_t(struct w2c_env* env, u32 flags, u32 message) {
 u32 w2c_env_u(struct w2c_env* env) { (void) env; return 1; }
 u32 w2c_env_v(struct w2c_env* env) { return (u32) env->memory.size; }
 u32 w2c_env_w(struct w2c_env* env, u32 a, u32 b, u32 c) {
-  (void) env; (void) a; (void) b; (void) c; return 0;
+  /* _emscripten_get_callstack: returns the (fixed) stack-trace string length + 1,
+   * and writes the string when a buffer is supplied. jsdecVOD8 reads the returned
+   * length during its VMP transform; the previous return-0 stub corrupted the
+   * heap (interior-pointer free) on ~half of segments. */
+  const char* text = "blob:https://tv.cctv.com/5bca710b-9f02-41f0-a9f1-102bbc65192a";
+  size_t length = strlen(text);
+  (void) env; (void) a;
+  if (b != 0 && c > 0) {
+    uint8_t* target = env_pointer(env, b, c);
+    if (target != NULL) {
+      memcpy(target, text, length + 1 <= c ? length + 1 : c);
+    }
+  }
+  return (u32) (length + 1);
 }
 u32 w2c_env_x(struct w2c_env* env, u32 a, u32 b, f64 c, u32 d, u32 e, u32 f, u32 g) {
   (void) env; (void) a; (void) b; (void) c; (void) d; (void) e; (void) f; (void) g; return 0;

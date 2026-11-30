@@ -821,6 +821,8 @@
     <string name="player_error_source_startup_timeout">The source did not start within %1$d seconds.</string>
     <string name="playback_release_decoder_on_background">Release decoder in background</string>
     <string name="playback_release_decoder_on_background_sub">Free the video decoder when Nuvio goes to the background. Turn on if playback fails with a decoder error after returning to the app. The player reloads on return, also after the screensaver</string>
+    <string name="playback_cctv_h5e_decrypt">CCTV h5e native decrypt</string>
+    <string name="playback_cctv_h5e_decrypt_sub">Decrypt CCTV h5e-encrypted streams on-device. Turn off to leave the encrypted URL untouched (it will not play unless the addon rewrites it).</string>
     <string name="playback_external_forward_subtitles">Forward subtitles to external player</string>
     <string name="playback_external_forward_subtitles_sub">Fetch subtitles in your preferred language from addons and pass them to the external player.</string>
     <string name="playback_external_send_skip_segments">Send intro and outro timestamps</string>

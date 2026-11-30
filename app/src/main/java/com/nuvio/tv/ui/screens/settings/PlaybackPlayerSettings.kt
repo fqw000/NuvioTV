@@ -54,6 +54,12 @@ internal fun PlaybackPlayerSection(
             checked = releaseDecoderOnBackground,
             onToggle = { onUpdate { setReleaseDecoderOnBackground(!releaseDecoderOnBackground) } }
         )
+        SettingsToggleRow(
+            title = stringResource(R.string.playback_cctv_h5e_decrypt),
+            subtitle = stringResource(R.string.playback_cctv_h5e_decrypt_sub),
+            checked = settings.cctvH5eDecryptEnabled,
+            onToggle = { onUpdate { setCctvH5eDecryptEnabled(!settings.cctvH5eDecryptEnabled) } }
+        )
     }
 
     if (settings.playerPreference != PlayerPreference.INTERNAL) {
