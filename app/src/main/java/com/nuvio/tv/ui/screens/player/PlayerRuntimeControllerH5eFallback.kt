@@ -83,14 +83,16 @@ private fun withDecryptProxyEnabled(baseUrl: String): String? {
         val queryStart = baseUrl.indexOf('?')
         val path = if (queryStart >= 0) baseUrl.substring(0, queryStart) else baseUrl
         val query = if (queryStart >= 0) baseUrl.substring(queryStart) else ""
-        val segments = path.split('/').filter { it.isNotBlank() }
-        if (segments.isEmpty()) return null
-        val cfgJson = URLDecoder.decode(segments.last(), "UTF-8")
+        // 只替换末段路径（cfg），保留其前的全部内容（含 http:// 双斜杠），
+        // 不再 split/join 整条 URL，避免把 scheme 拆坏成 /http:/。
+        val lastSlash = path.lastIndexOf('/')
+        if (lastSlash < 0) return null
+        val cfgJson = URLDecoder.decode(path.substring(lastSlash + 1), "UTF-8")
+        if (cfgJson.isBlank()) return null
         val cfg = JSONObject(cfgJson)
         cfg.put("decryptProxy", true)
         val encoded = URLEncoder.encode(cfg.toString(), "UTF-8")
-        val newPath = "/" + (segments.dropLast(1) + encoded).joinToString("/")
-        newPath + query
+        path.substring(0, lastSlash + 1) + encoded + query
     } catch (_: Exception) {
         null
     }
