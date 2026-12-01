@@ -47,6 +47,9 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.ui.components.MemberBrandWordmark
 
+// 移植版版本号：与上游版本独立，便于区分 MiTV4A 移植发布。
+private const val PORT_VERSION = "1.0"
+
 @Composable
 fun AboutScreen(
     onNavigateToSupportersContributors: () -> Unit = {},
@@ -125,6 +128,13 @@ fun AboutSettingsContent(
                             )
 
                             Text(
+                                text = stringResource(R.string.about_port_notice),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NuvioTheme.colors.TextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Text(
                                 text = stringResource(R.string.about_made_with_love),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NuvioTheme.colors.TextSecondary,
@@ -133,6 +143,13 @@ fun AboutSettingsContent(
 
                             Text(
                                 text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NuvioTheme.colors.TextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Text(
+                                text = stringResource(R.string.about_port_version, PORT_VERSION),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NuvioTheme.colors.TextSecondary,
                                 textAlign = TextAlign.Center

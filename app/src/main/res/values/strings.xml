@@ -418,6 +418,8 @@
     <string name="about_subtitle">App information, updates, and legal links</string>
     <string name="about_made_with_love">Made with ❤️ by Tapframe and friends</string>
     <string name="about_version">Version %1$s</string>
+    <string name="about_port_notice">Ported for Android 6.0.1 (API 23), maintained by wangqifei.eu.org</string>
+    <string name="about_port_version">Port version: %1$s</string>
     <string name="about_update_banner_title">Automatic update banner</string>
     <string name="about_update_banner_subtitle">Show a banner when a new version is available</string>
     <string name="about_update_auto_install_title">Install updates automatically</string>
@@ -3227,6 +3229,7 @@
     <string name="sponsors_error_load">Unable to load sponsors.</string>
     <string name="contributors_error_api_not_configured">Contributors API is not configured.</string>
     <string name="contributors_error_api_http">Contributors API error: %1$d</string>
+    <string name="contributors_port_edition_name">Port edition: wangqifei.eu.org</string>
     <string name="supporters_error_api_http">Donations API error: %1$d</string>
     <string name="sponsors_error_api_http">Sponsors API error: %1$d</string>
 

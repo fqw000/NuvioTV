@@ -47,18 +47,19 @@ internal fun PlaybackPlayerSection(
         onToggle = { onUpdate { setAutoSwitchInternalPlayerOnError(!settings.autoSwitchInternalPlayerOnError) } },
         enabled = !usesExternalPlayer && !blockedBySourceFallback
     )
+    // 央视 h5e 解密开关始终显示：即便使用外部播放器，开关也可见（仅对内置播放器生效）。
+    SettingsToggleRow(
+        title = stringResource(R.string.playback_cctv_h5e_decrypt),
+        subtitle = stringResource(R.string.playback_cctv_h5e_decrypt_sub),
+        checked = settings.cctvH5eDecryptEnabled,
+        onToggle = { onUpdate { setCctvH5eDecryptEnabled(!settings.cctvH5eDecryptEnabled) } }
+    )
     if (!usesExternalPlayer) {
         SettingsToggleRow(
             title = stringResource(R.string.playback_release_decoder_on_background),
             subtitle = stringResource(R.string.playback_release_decoder_on_background_sub),
             checked = releaseDecoderOnBackground,
             onToggle = { onUpdate { setReleaseDecoderOnBackground(!releaseDecoderOnBackground) } }
-        )
-        SettingsToggleRow(
-            title = stringResource(R.string.playback_cctv_h5e_decrypt),
-            subtitle = stringResource(R.string.playback_cctv_h5e_decrypt_sub),
-            checked = settings.cctvH5eDecryptEnabled,
-            onToggle = { onUpdate { setCctvH5eDecryptEnabled(!settings.cctvH5eDecryptEnabled) } }
         )
     }
 

@@ -26,8 +26,10 @@ class GitHubContributorsRepository @Inject constructor(
 ) {
 
     suspend fun getContributors(): Result<List<GitHubContributor>> = runCatching {
+        val porter = porterContributor()
         if (contributionsBaseUrl.isBlank()) {
-            error(appContext.getString(com.nuvio.tv.R.string.contributors_error_api_not_configured))
+            // 未配置贡献者 API 时，仅展示移植版维护者信息，避免显示错误状态。
+            return@runCatching listOf(porter)
         }
 
         val response = contributionsApi.getUniqueContributions()
@@ -35,7 +37,7 @@ class GitHubContributorsRepository @Inject constructor(
             error(appContext.getString(com.nuvio.tv.R.string.contributors_error_api_http, response.code()))
         }
 
-        response.body()
+        val apiContributors = response.body()
             ?.contributors
             .orEmpty()
             .mapIndexedNotNull { index, contributor -> contributor.toContributor(index) }
@@ -46,7 +48,21 @@ class GitHubContributorsRepository @Inject constructor(
                     .thenByDescending { it.webContributions }
                     .thenBy { it.name.lowercase() }
             )
+
+        listOf(porter) + apiContributors
     }
+
+    private fun porterContributor(): GitHubContributor = GitHubContributor(
+        id = "wangqifei.eu.org",
+        name = appContext.getString(com.nuvio.tv.R.string.contributors_port_edition_name),
+        githubLogin = null,
+        avatarUrl = null,
+        profileUrl = "https://wangqifei.eu.org",
+        totalContributions = 0,
+        tvContributions = 0,
+        mobileContributions = 0,
+        webContributions = 0
+    )
 
     private fun UniqueContributorDto.toContributor(index: Int): GitHubContributor? {
         val normalizedName = name?.trim().orEmpty()
