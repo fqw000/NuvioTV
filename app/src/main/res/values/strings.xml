@@ -375,6 +375,10 @@
     <string name="appearance_startup_splash_subtitle">Show logo and loading indicator after selecting a profile</string>
     <string name="appearance_settings_style">Settings Style</string>
     <string name="appearance_settings_style_subtitle">Choose how the settings screens are presented</string>
+    <string name="appearance_remote_sounds">Remote Control Sounds</string>
+    <string name="appearance_remote_sounds_subtitle">Key feedback for D-pad navigation and confirm</string>
+    <string name="appearance_remote_sounds_toggle">Key sounds</string>
+    <string name="appearance_remote_sounds_toggle_subtitle">Play a short tone on D-pad moves and a confirm tone on OK</string>
     <string name="appearance_launcher_artwork">Launcher Artwork</string>
     <string name="appearance_launcher_artwork_subtitle">Choose how Nuvio appears on your TV home screen</string>
     <string name="ambient_mode_title">Ambient Mode</string>

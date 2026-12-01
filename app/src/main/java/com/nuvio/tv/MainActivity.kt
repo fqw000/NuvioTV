@@ -279,6 +279,9 @@ open class MainActivity : ComponentActivity() {
     lateinit var themeDataStore: ThemeDataStore
 
     @Inject
+    lateinit var remoteControlSoundPlayer: com.nuvio.tv.core.sound.RemoteControlSoundPlayer
+
+    @Inject
     lateinit var layoutPreferenceDataStore: LayoutPreferenceDataStore
 
     @Inject
@@ -445,6 +448,12 @@ open class MainActivity : ComponentActivity() {
                         ).show()
                         authSessionNoticeDataStore.consumeNotice(notice)
                     }
+                }
+            }
+
+            LaunchedEffect(themeDataStore, remoteControlSoundPlayer) {
+                themeDataStore.uiSoundsEnabled.collect { enabled ->
+                    remoteControlSoundPlayer.setEnabled(enabled)
                 }
             }
 
@@ -755,7 +764,22 @@ open class MainActivity : ComponentActivity() {
                 ) {
                     // Wrap everything in a Box. This prevents any black flash between
                     // profile selection and the home content
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown) {
+                                    when (keyEvent.key) {
+                                        Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight ->
+                                            remoteControlSoundPlayer.playNavigate()
+                                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter ->
+                                            remoteControlSoundPlayer.playConfirm()
+                                        Key.Back -> remoteControlSoundPlayer.playBack()
+                                    }
+                                }
+                                false
+                            }
+                    ) {
 
                     var startupDestination = StartupDestination.Loading
                     val surfaceContentReady = hasSeenAuthQrOnFirstLaunch != null &&

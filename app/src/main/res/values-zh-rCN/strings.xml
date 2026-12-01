@@ -367,6 +367,10 @@
     <string name="appearance_startup_splash_subtitle">选择个人资料后显示标志和加载指示器</string>
     <string name="appearance_settings_style">设置样式</string>
     <string name="appearance_settings_style_subtitle">选择设置界面的呈现方式</string>
+    <string name="appearance_remote_sounds">遥控器音效</string>
+    <string name="appearance_remote_sounds_subtitle">方向键移动与确认操作时的按键提示音</string>
+    <string name="appearance_remote_sounds_toggle">按键音效</string>
+    <string name="appearance_remote_sounds_toggle_subtitle">方向键移动时短促提示音，OK/确认时确认音</string>
     <string name="appearance_launcher_artwork">启动器图标</string>
     <string name="appearance_launcher_artwork_subtitle">选择 Nuvio 在电视主屏幕上的显示方式</string>
     <string name="appearance_app_icon_and_banner">应用图标与横幅</string>

@@ -293,6 +293,21 @@ fun ThemeSettingsContent(
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.appearance_remote_sounds),
+                subtitle = stringResource(R.string.appearance_remote_sounds_subtitle)
+            ) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.appearance_remote_sounds_toggle),
+                    subtitle = stringResource(R.string.appearance_remote_sounds_toggle_subtitle),
+                    checked = uiState.uiSoundsEnabled,
+                    onToggle = {
+                        viewModel.onEvent(ThemeSettingsEvent.ToggleUiSounds(!uiState.uiSoundsEnabled))
+                    }
+                )
+            }
+
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.appearance_launcher_artwork),
                 subtitle = stringResource(R.string.appearance_launcher_artwork_subtitle)
             ) {
