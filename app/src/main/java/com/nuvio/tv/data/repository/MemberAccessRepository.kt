@@ -1,8 +1,6 @@
 package com.nuvio.tv.data.repository
 
 import android.os.SystemClock
-import android.util.Log
-import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.data.local.DebugSettingsDataStore
 import com.nuvio.tv.data.local.MemberAccessDataStore
@@ -13,16 +11,10 @@ import com.nuvio.tv.domain.model.MemberTier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -51,56 +43,11 @@ class MemberAccessRepository @Inject constructor(
     @Volatile
     private var lastVerifiedUserId: String? = null
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val access: StateFlow<MemberAccess> = combine(
-        debugSettingsDataStore.memberTier,
-        authManager.authState,
-        refreshGeneration
-    ) { debugTier, authState, generation -> Triple(debugTier, authState, generation) }
-        .distinctUntilChanged()
-        .transformLatest { (debugTier, authState) ->
-            val previewAccess = resolveMemberAccess(BuildConfig.IS_DEBUG_BUILD, debugTier)
-            if (previewAccess != MemberAccess.None) {
-                emit(previewAccess)
-            } else if (authState is AuthState.FullAccount) {
-                val cachedAccess = runCatching {
-                    memberAccessDataStore.get(authState.userId)
-                }.onFailure { error ->
-                    Log.w(MemberAccessTag, "Failed to load cached supporter access", error)
-                }.getOrNull()
-                optimisticCachedAccess = cachedAccess ?: MemberAccess.None
-                emit(optimisticCachedAccess)
-
-                try {
-                    val remoteAccess = loadRemoteAccessWithRetry()
-                    val persistedAccess = runCatching {
-                        memberAccessDataStore.save(authState.userId, remoteAccess)
-                    }.onFailure { error ->
-                        Log.w(MemberAccessTag, "Failed to cache supporter access", error)
-                    }.getOrDefault(remoteAccess)
-                    optimisticCachedAccess = persistedAccess
-                    lastVerifiedUserId = authState.userId
-                    lastVerifiedAtMs = SystemClock.elapsedRealtime()
-                    emit(persistedAccess)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    Log.w(MemberAccessTag, "Supporter access verification failed", error)
-                }
-            } else if (authState is AuthState.Loading) {
-                emit(optimisticCachedAccess)
-            } else {
-                if (authState is AuthState.SignedOut) {
-                    optimisticCachedAccess = MemberAccess.None
-                    lastVerifiedUserId = null
-                    lastVerifiedAtMs = null
-                    memberAccessDataStore.clear()
-                }
-                emit(MemberAccess.None)
-            }
-        }
-        .distinctUntilChanged()
-        .stateIn(scope, SharingStarted.Eagerly, initialCachedAccess ?: MemberAccess.None)
+    /**
+     * 所有会员装饰性功能（主题、渐变、背景、头像、徽章）已对全部用户开放。
+     * 始终返回完整权限，不再依据登录态、远程会员信息或调试档位判定。
+     */
+    val access: StateFlow<MemberAccess> = MutableStateFlow(MemberAccess.SupporterPlusAll)
 
     init {
         if (initialCachedAccess == null) {
