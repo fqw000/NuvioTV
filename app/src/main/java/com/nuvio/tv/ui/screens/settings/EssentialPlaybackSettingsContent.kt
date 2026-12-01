@@ -120,6 +120,18 @@ fun EssentialPlaybackSettingsContent(
                         },
                         enabled = torrentSettings != null
                     )
+                    SettingsToggleRow(
+                        title = stringResource(R.string.playback_cctv_h5e_decrypt),
+                        subtitle = stringResource(R.string.playback_cctv_h5e_decrypt_sub),
+                        checked = settings?.cctvH5eDecryptEnabled == true,
+                        onToggle = {
+                            val current = settings ?: return@SettingsToggleRow
+                            coroutineScope.launch {
+                                viewModel.setCctvH5eDecryptEnabled(!current.cctvH5eDecryptEnabled)
+                            }
+                        },
+                        enabled = settings != null
+                    )
                 }
             }
             item(key = "subtitles_audio") {

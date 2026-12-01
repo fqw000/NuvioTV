@@ -39,7 +39,10 @@ internal fun PlaybackSettingsSections(
     initialFocusRequester: FocusRequester? = null
 ) {
     val sections = visiblePlaybackSections(playerSettings)
-    var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var expandedSections by rememberSaveable {
+        // 默认展开"播放器"板块，使 h5e 解密开关等关键项进入播放设置即可见。
+        mutableStateOf(listOf(PlaybackSection.PLAYER.name))
+    }
     val listState = rememberLazyListState()
 
     Box(modifier = Modifier.fillMaxSize()) {
