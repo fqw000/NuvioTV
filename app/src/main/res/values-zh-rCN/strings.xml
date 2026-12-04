@@ -1927,6 +1927,10 @@
     <string name="search_start_title">开始搜索</string>
     <string name="search_start_subtitle">请输入至少 2 个字符</string>
     <string name="search_start_subtitle_no_discover">发现已禁用。请输入至少 2 个字符</string>
+    <string name="search_keyboard_search">搜索</string>
+    <string name="search_keyboard_clear">清空</string>
+    <string name="search_keyboard_delete">删除</string>
+    <string name="search_hot_title">热门搜索</string>
     <string name="search_recent_title">最近的搜索</string>
     <string name="search_recent_clear">清除历史记录</string>
     <string name="cd_remove_recent_search">从最近搜索中移除 %1$s</string>

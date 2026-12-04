@@ -93,6 +93,7 @@ class SearchViewModel @Inject constructor(
     private var catalogRowsUpdateJob: Job? = null
     private var suggestionJob: Job? = null
     private var liveSearchJob: Job? = null
+    private var hotSearchJob: Job? = null
     private var lastRequestKey: String? = null
     private var lastCompletedRequestKey: String? = null
     private var hasRenderedFirstCatalog = false
@@ -116,6 +117,10 @@ class SearchViewModel @Inject constructor(
         /** Splits titles and queries into words. */
         private val WORD_SEPARATOR = Regex("[^\\p{L}\\p{N}]+")
         const val MAX_RECENT_SEARCHES = 8
+
+        /** Hot-search (TVBox-style) pool size and how many catalogs to fan out to. */
+        const val MAX_HOT_SEARCHES = 30
+        const val MAX_HOT_CATALOGS = 4
     }
 
     init {
@@ -187,6 +192,7 @@ class SearchViewModel @Inject constructor(
                 _uiState.update { it.copy(recentSearches = recent.take(MAX_RECENT_SEARCHES)) }
             }
         }
+        loadHotSearches()
     }
 
     private data class LayoutPrefs(
@@ -202,6 +208,71 @@ class SearchViewModel @Inject constructor(
         if (state.discoverLocation == DiscoverLocation.OFF) return
         if (state.discoverInitialized || state.discoverLoading) return
         viewModelScope.launch { loadDiscoverCatalogs() }
+    }
+
+    /**
+     * Loads the TVBox-style "hot searches" pool once, from the installed addons' browsable
+     * catalogs. Catalogs whose id/name suggests popular/trending/top/featured content lead;
+     * otherwise the first browsable catalogs are used. Titles are deduplicated and capped.
+     */
+    private fun loadHotSearches() {
+        if (_uiState.value.hotSearches.isNotEmpty()) return
+        hotSearchJob?.cancel()
+        hotSearchJob = viewModelScope.launch {
+            val addons = try {
+                addonRepository.getInstalledAddons().first().enabledAddons()
+            } catch (_: Exception) {
+                return@launch
+            }
+
+            val candidates = addons.flatMap { addon ->
+                addon.catalogs
+                    .filter { !it.isSearchOnlyCatalog() }
+                    .map { addon to it }
+            }
+            val preferred = candidates.filter { (_, catalog) -> isHotCatalog(catalog) }
+            val ordered = (preferred + candidates).distinctBy { (addon, catalog) ->
+                addon.id to catalog.id
+            }
+
+            val titles = LinkedHashSet<String>()
+            var fetchedCatalogs = 0
+            for ((addon, catalog) in ordered) {
+                if (titles.size >= MAX_HOT_SEARCHES || fetchedCatalogs >= MAX_HOT_CATALOGS) break
+                fetchedCatalogs++
+                try {
+                    catalogRepository.getCatalog(
+                        addonBaseUrl = addon.baseUrl,
+                        addonId = addon.id,
+                        addonName = addon.displayName,
+                        catalogId = catalog.id,
+                        catalogName = catalog.name,
+                        type = catalog.apiType,
+                        skip = 0,
+                        skipStep = 100,
+                        supportsSkip = false,
+                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                    ).collect { result ->
+                        if (result is NetworkResult.Success) {
+                            result.data.items.forEach { titles.add(it.name) }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Ignore per-catalog failures for the hot-search pool.
+                }
+            }
+            _uiState.update { it.copy(hotSearches = titles.take(MAX_HOT_SEARCHES)) }
+        }
+    }
+
+    private fun isHotCatalog(catalog: CatalogDescriptor): Boolean {
+        val haystack = "${catalog.id} ${catalog.name}".lowercase()
+        return listOf(
+            "popular", "trending", "hot", "top", "featured", "recommended",
+            "推荐", "热门", "热播", "排行", "精选", "最新"
+        ).any { haystack.contains(it) }
     }
 
     private val metaPrefetchedIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()

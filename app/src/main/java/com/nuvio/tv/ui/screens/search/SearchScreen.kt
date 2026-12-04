@@ -118,6 +118,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.core.util.PinyinUtils
 
 /** Skeleton rows shown while a search is pending, matching the two mobile renders. */
 private const val SEARCH_SKELETON_ROW_COUNT = 2
@@ -155,6 +156,7 @@ fun SearchScreen(
     val discoverFirstItemFocusRequester = remember { FocusRequester() }
     val recentClearHistoryFocusRequester = remember { FocusRequester() }
     val discoverButtonFocusRequester = remember { FocusRequester() }
+    val keyboardFocusRequester = remember { FocusRequester() }
     var isSearchFieldFocused by remember { mutableStateOf(false) }
     // Track the whole input row, including voice and Discover.
     var inputRowHasFocus by remember { mutableStateOf(false) }
@@ -322,6 +324,14 @@ fun SearchScreen(
 
     val trimmedQuery = remember(uiState.query) { uiState.query.trim() }
     val trimmedSubmittedQuery = remember(uiState.submittedQuery) { uiState.submittedQuery.trim() }
+
+    // TVBox-style hot searches, filtered client-side by the typed prefix (incl. pinyin first
+    // letters). An empty query shows the full pool.
+    val filteredHotSearches = remember(uiState.hotSearches, uiState.query) {
+        val query = uiState.query.trim()
+        if (query.isEmpty()) uiState.hotSearches
+        else uiState.hotSearches.filter { PinyinUtils.matchesQuery(it, query) }
+    }
 
     // Stable per-row state maps — mirrors ClassicHomeContent pattern so
     // CatalogRowSection keeps focus when placeholder→real data transitions.
@@ -666,8 +676,30 @@ fun SearchScreen(
                     showDiscoverButton = uiState.discoverLocation == DiscoverLocation.IN_SEARCH,
                     keyboardController = keyboardController,
                     clearHistoryFocusRequester = if (showRecentSearches) recentClearHistoryFocusRequester else null,
+                    keyboardFocusRequester = keyboardFocusRequester,
                     isScreenActive = isScreenActive
                 )
+            }
+
+            item(key = "search_keyboard") {
+                SearchKeyboard(
+                    onKey = { key -> handleQueryChanged(uiState.query + key) },
+                    onSearch = { submitCurrentQuery(uiState.query.trim()) },
+                    onClear = { handleQueryChanged("") },
+                    onDelete = { handleQueryChanged(uiState.query.dropLast(1)) },
+                    modifier = Modifier.padding(horizontal = 52.dp),
+                    entryFocusRequester = keyboardFocusRequester
+                )
+            }
+
+            if (uiState.submittedQuery.isBlank()) {
+                item(key = "hot_searches") {
+                    HotSearchesSection(
+                        hotSearches = filteredHotSearches,
+                        onSearchSelected = submitRecentSearch,
+                        modifier = Modifier.padding(horizontal = 52.dp)
+                    )
+                }
             }
 
             if (isDiscoverMode) {
@@ -1190,6 +1222,7 @@ private fun SearchInputField(
     showDiscoverButton: Boolean,
     keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
     clearHistoryFocusRequester: FocusRequester?,
+    keyboardFocusRequester: FocusRequester? = null,
     isScreenActive: Boolean = true
 ) {
     var isDiscoverButtonFocused by remember { mutableStateOf(false) }
@@ -1352,10 +1385,10 @@ private fun SearchInputField(
                         }
 
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
-                            if (canMoveToResults) {
+                            if (keyboardFocusRequester != null) {
                                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                                     keyboardController?.hide()
-                                    onMoveToResults()
+                                    runCatching { keyboardFocusRequester.requestFocus() }
                                 }
                                 return@onPreviewKeyEvent true
                             }
@@ -1387,6 +1420,7 @@ private fun SearchInputField(
                 }
             ),
             singleLine = true,
+            readOnly = true,
             shape = RoundedCornerShape(NuvioTheme.radii.md),
             placeholder = {
                 Text(

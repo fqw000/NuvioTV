@@ -2188,6 +2188,10 @@
     <string name="search_start_title">Start Searching</string>
     <string name="search_start_subtitle">Enter at least 2 characters</string>
     <string name="search_start_subtitle_no_discover">Discover is disabled. Enter at least 2 characters</string>
+    <string name="search_keyboard_search">Search</string>
+    <string name="search_keyboard_clear">Clear</string>
+    <string name="search_keyboard_delete">Delete</string>
+    <string name="search_hot_title">Hot searches</string>
     <string name="search_recent_title">Recent searches</string>
     <string name="search_recent_clear">Clear history</string>
     <string name="cd_remove_recent_search">Remove %1$s from recent searches</string>
