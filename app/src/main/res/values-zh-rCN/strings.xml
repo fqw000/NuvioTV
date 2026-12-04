@@ -1086,8 +1086,8 @@
     <string name="settings_card_depth_surface_episodes">剧集卡片</string>
     <string name="settings_card_depth_surface_cast">演员</string>
     <string name="settings_card_depth_surface_trailers">预告片</string>
-    <string name="layout_open">开启</string>
-    <string name="layout_closed">关闭</string>
+    <string name="layout_open">展开</string>
+    <string name="layout_closed">收起</string>
     <string name="layout_trailer_location">现代预告片播放位置</string>
     <string name="layout_trailer_location_sub">选择现代首页中预告片预览的播放位置。</string>
     <string name="layout_trailer_expanded_card">展开的卡片</string>
