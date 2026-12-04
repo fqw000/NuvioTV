@@ -47,6 +47,7 @@ data class LayoutSettingsUiState(
     val hasChosen: Boolean = false,
     val availableCatalogs: List<CatalogInfo> = emptyList(),
     val heroCatalogKeys: List<String> = emptyList(),
+    val disabledHomeCatalogKeys: Set<String> = emptySet(),
     val sidebarCollapsedByDefault: Boolean = false,
     val modernSidebarEnabled: Boolean = false,
     val modernSidebarBlurEnabled: Boolean = false,
@@ -111,6 +112,7 @@ data class CatalogInfo(
 sealed class LayoutSettingsEvent {
     data class SelectLayout(val layout: HomeLayout) : LayoutSettingsEvent()
     data class ToggleHeroCatalog(val catalogKey: String) : LayoutSettingsEvent()
+    data class ToggleHomeCatalog(val catalogKey: String) : LayoutSettingsEvent()
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarBlurEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -225,6 +227,11 @@ class LayoutSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.heroCatalogSelections.distinctUntilChanged().collectLatest { keys ->
                 updateUiStateIfChanged { it.copy(heroCatalogKeys = keys) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.disabledHomeCatalogKeys.distinctUntilChanged().collectLatest { keys ->
+                updateUiStateIfChanged { it.copy(disabledHomeCatalogKeys = keys.toSet()) }
             }
         }
         viewModelScope.launch {
@@ -489,6 +496,7 @@ class LayoutSettingsViewModel @Inject constructor(
         when (event) {
             is LayoutSettingsEvent.SelectLayout -> selectLayout(event.layout)
             is LayoutSettingsEvent.ToggleHeroCatalog -> toggleHeroCatalog(event.catalogKey)
+            is LayoutSettingsEvent.ToggleHomeCatalog -> toggleHomeCatalog(event.catalogKey)
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
             is LayoutSettingsEvent.SetModernSidebarEnabled -> setModernSidebarEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernSidebarBlurEnabled -> setModernSidebarBlurEnabled(event.enabled)
@@ -634,6 +642,18 @@ class LayoutSettingsViewModel @Inject constructor(
                 selected.add(catalogKey)
             }
             layoutPreferenceDataStore.setHeroCatalogKeys(selected)
+        }
+    }
+
+    private fun toggleHomeCatalog(catalogKey: String) {
+        viewModelScope.launch {
+            val disabled = _uiState.value.disabledHomeCatalogKeys.toMutableSet()
+            if (catalogKey in disabled) {
+                disabled.remove(catalogKey)
+            } else {
+                disabled.add(catalogKey)
+            }
+            layoutPreferenceDataStore.setDisabledHomeCatalogKeys(disabled.toList())
         }
     }
 

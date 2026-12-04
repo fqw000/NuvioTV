@@ -1105,6 +1105,8 @@
     <string name="layout_preview_row_sub">Show a partial preview of the row below in Modern Home layout.</string>
     <string name="layout_hero_catalogs">Hero Catalogs</string>
     <string name="layout_hero_catalogs_sub">Select one or more catalogs for hero content.</string>
+    <string name="layout_home_catalogs">Catalogs</string>
+    <string name="layout_home_catalogs_sub">Turn off catalogs to hide them from the home screen.</string>
     <string name="layout_section_content">Home Content</string>
     <string name="layout_section_content_desc">Control what appears on home and search.</string>
     <string name="layout_section_sidebar">Sidebar &amp; Navigation</string>

@@ -138,6 +138,27 @@ internal fun LayoutHomeLayoutSection(
             }
         }
     }
+
+    if (uiState.availableCatalogs.isNotEmpty()) {
+        Text(
+            text = stringResource(R.string.layout_home_catalogs),
+            style = MaterialTheme.typography.labelLarge,
+            color = NuvioTheme.colors.TextSecondary
+        )
+        Text(
+            text = stringResource(R.string.layout_home_catalogs_sub),
+            style = MaterialTheme.typography.bodySmall,
+            color = NuvioTheme.colors.TextTertiary
+        )
+        uiState.availableCatalogs.forEach { catalog ->
+            SettingsToggleRow(
+                title = catalog.name,
+                subtitle = catalog.addonName,
+                checked = catalog.key !in uiState.disabledHomeCatalogKeys,
+                onToggle = { onEvent(LayoutSettingsEvent.ToggleHomeCatalog(catalog.key)) }
+            )
+        }
+    }
 }
 
 @Composable
