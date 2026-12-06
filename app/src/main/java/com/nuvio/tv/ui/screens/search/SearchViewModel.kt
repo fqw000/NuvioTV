@@ -231,14 +231,16 @@ class SearchViewModel @Inject constructor(
                     .map { addon to it }
             }
             val preferred = candidates.filter { (_, catalog) -> isHotCatalog(catalog) }
-            val ordered = (preferred + candidates).distinctBy { (addon, catalog) ->
-                addon.id to catalog.id
-            }
+            val others = candidates.filter { (_, catalog) -> !isHotCatalog(catalog) }
+            val ordered = (interleaveMovieAndSeries(preferred) + interleaveMovieAndSeries(others))
+                .distinctBy { (addon, catalog) -> addon.id to catalog.id }
 
-            val titles = LinkedHashSet<String>()
+            // Titles per catalog, so movie and series catalogs can be round-robin merged below
+            // instead of one catalog filling the whole pool.
+            val titlesByCatalog = mutableListOf<List<String>>()
             var fetchedCatalogs = 0
             for ((addon, catalog) in ordered) {
-                if (titles.size >= MAX_HOT_SEARCHES || fetchedCatalogs >= MAX_HOT_CATALOGS) break
+                if (fetchedCatalogs >= MAX_HOT_CATALOGS) break
                 fetchedCatalogs++
                 try {
                     catalogRepository.getCatalog(
@@ -254,7 +256,7 @@ class SearchViewModel @Inject constructor(
                         posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
                     ).collect { result ->
                         if (result is NetworkResult.Success) {
-                            result.data.items.forEach { titles.add(it.name) }
+                            titlesByCatalog.add(result.data.items.map { it.name }.distinct())
                         }
                     }
                 } catch (e: CancellationException) {
@@ -263,8 +265,35 @@ class SearchViewModel @Inject constructor(
                     // Ignore per-catalog failures for the hot-search pool.
                 }
             }
-            _uiState.update { it.copy(hotSearches = titles.take(MAX_HOT_SEARCHES)) }
+
+            val merged = LinkedHashSet<String>()
+            val maxCatalogSize = titlesByCatalog.maxOfOrNull { it.size } ?: 0
+            for (position in 0 until maxCatalogSize) {
+                titlesByCatalog.forEach { names ->
+                    names.getOrNull(position)?.let(merged::add)
+                }
+                if (merged.size >= MAX_HOT_SEARCHES) break
+            }
+            _uiState.update { it.copy(hotSearches = merged.take(MAX_HOT_SEARCHES)) }
         }
+    }
+
+    /** Alternates movie and series catalogs so both content kinds appear in the hot list. */
+    private fun interleaveMovieAndSeries(
+        catalogs: List<Pair<Addon, CatalogDescriptor>>
+    ): List<Pair<Addon, CatalogDescriptor>> {
+        val movies = catalogs.filter { (_, catalog) -> catalog.type == ContentType.MOVIE }
+        val series = catalogs.filter { (_, catalog) -> catalog.type == ContentType.SERIES }
+        val others = catalogs.filter { (_, catalog) ->
+            catalog.type != ContentType.MOVIE && catalog.type != ContentType.SERIES
+        }
+        val merged = mutableListOf<Pair<Addon, CatalogDescriptor>>()
+        for (index in 0 until maxOf(movies.size, series.size)) {
+            movies.getOrNull(index)?.let(merged::add)
+            series.getOrNull(index)?.let(merged::add)
+        }
+        merged.addAll(others)
+        return merged
     }
 
     private fun isHotCatalog(catalog: CatalogDescriptor): Boolean {
@@ -373,26 +402,17 @@ class SearchViewModel @Inject constructor(
             return
         }
 
-        // Drop in-flight requests for the previous keystroke before scheduling the next run.
+        // Drop in-flight requests for the previous keystroke.
         cancelSearchRun()
 
-        // Live search: results follow what you type, like mobile. Debounced because each run hits
-        // every enabled addon catalog.
-        liveSearchJob?.cancel()
-        val trimmed = query.trim()
-        if (trimmed.length >= MIN_SEARCH_QUERY_LENGTH) {
-            liveSearchJob = viewModelScope.launch {
-                kotlinx.coroutines.delay(LIVE_SEARCH_DEBOUNCE_MS)
-                performSearch(query, keepSuggestions = true)
-            }
-        } else {
-            // Emptying the field has to retire the submitted query too. Leaving it set kept the
-            // screen in its results state with nothing to show, instead of falling back to recent
-            // searches, until the screen was rebuilt by navigating away and back.
+        // TVBox-style typing: the field change itself does not run the search (nor the
+        // suggestion fetch). The screen narrows the hot-search list client-side instead.
+        // A previously committed search is retired only when the field drops below the
+        // minimum length, so the full hot list shows again. Search runs when the user
+        // presses 搜索 or selects a title.
+        if (query.trim().length < MIN_SEARCH_QUERY_LENGTH) {
             performSearch(query)
         }
-
-        fetchSuggestions(trimmed)
     }
 
     /** Match rank for [title], lower being better, or null when it does not match [queryLower]. */

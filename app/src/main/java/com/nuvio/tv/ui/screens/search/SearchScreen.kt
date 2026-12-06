@@ -1420,7 +1420,6 @@ private fun SearchInputField(
                 }
             ),
             singleLine = true,
-            readOnly = true,
             shape = RoundedCornerShape(NuvioTheme.radii.md),
             placeholder = {
                 Text(
@@ -1441,37 +1440,5 @@ private fun SearchInputField(
                 cursorColor = NuvioTheme.colors.FocusRing
             )
         )
-
-        // Clear button, requested in review. Placed beside the field rather than as a trailing
-        // icon so it is reachable with the D-pad, matching the voice button's treatment.
-        if (query.isNotEmpty()) {
-            var isClearButtonFocused by remember { mutableStateOf(false) }
-            Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
-            IconButton(
-                onClick = {
-                    // Clearing drops this button from the row, so hand focus back first.
-                    runCatching { searchFocusRequester.requestFocus() }
-                    onQueryChanged("")
-                },
-                modifier = Modifier
-                    .onFocusChanged { isClearButtonFocused = it.isFocused }
-                    .size(NuvioTheme.spacing.huge)
-                    .border(
-                        width = if (isClearButtonFocused) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
-                        color = if (isClearButtonFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
-                    )
-                    .background(
-                        color = NuvioTheme.colors.BackgroundCard,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
-                    )
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.cd_clear_search),
-                    tint = NuvioTheme.colors.TextPrimary
-                )
-            }
-        }
     }
 }
