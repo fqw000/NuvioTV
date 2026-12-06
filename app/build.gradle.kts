@@ -534,7 +534,7 @@ dependencies {
     implementation(libs.coroutines.android)
 
     // Pinyin first-letter matching for TVBox-style search (hot-search filtering).
-    implementation("com.github.promeg:tinypinyin:2.0.3")
+    implementation("com.belerweb:pinyin4j:2.5.1")
 
     // Image Loading
     implementation(libs.coil.compose)
