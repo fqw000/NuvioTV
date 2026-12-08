@@ -698,7 +698,7 @@ fun SearchScreen(
                 )
             }
 
-            if (uiState.submittedQuery.isBlank()) {
+            if (uiState.submittedQuery.isBlank() || isSearchFieldFocused) {
                 item(key = "search_keyboard") {
                     SearchKeyboard(
                         onKey = { key -> handleQueryChanged(uiState.query + key) },
@@ -1364,12 +1364,13 @@ private fun SearchInputField(
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                                 keyboardController?.hide()
-                                if (canMoveToResults) {
-                                    // Results are showing: Down lands on the first result instead
-                                    // of the (hidden) on-screen keyboard.
-                                    onMoveToResults()
-                                } else if (keyboardFocusRequester != null) {
+                                if (keyboardFocusRequester != null) {
+                                    // The A-Z board is shown whenever the field is focused, so
+                                    // Down reaches it first; Down again from the board reaches
+                                    // the results below.
                                     runCatching { keyboardFocusRequester.requestFocus() }
+                                } else if (canMoveToResults) {
+                                    onMoveToResults()
                                 }
                             }
                             return@onPreviewKeyEvent true
