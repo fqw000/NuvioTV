@@ -443,8 +443,11 @@ fun SearchScreen(
         }
     }
     val handleQueryChanged: (String) -> Unit = { nextQuery ->
-        // A real edit is user intent. An IME that re-commits the same text on dismiss is not.
-        if (nextQuery != uiState.query) backToFieldLatched = false
+        // An IME that re-commits the same text on dismiss is not a real edit. Skipping it also
+        // keeps a pending "move focus to results" from being cancelled right after a submit.
+        if (nextQuery == uiState.query) return@handleQueryChanged
+        // A real edit is user intent.
+        backToFieldLatched = false
         val previousQuery = uiState.query.trim()
         val trimmedNextQuery = nextQuery.trim()
         val selectedSuggestion = trimmedNextQuery.length >= MIN_SEARCH_QUERY_LENGTH &&
