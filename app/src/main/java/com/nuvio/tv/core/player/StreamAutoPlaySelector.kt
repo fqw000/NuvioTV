@@ -95,6 +95,46 @@ object StreamAutoPlaySelector {
         return selectBingeGroupMatch(visible, targetBingeGroup)
     }
 
+    /**
+     * Applies the user's source/addon/plugin filters. Shared so smart auto-play
+     * honours the same Stream Selection scope as the legacy selectors.
+     */
+    fun scopedStreams(
+        streams: List<Stream>,
+        source: StreamAutoPlaySource,
+        installedAddonNames: Set<String>,
+        selectedAddons: Set<String>,
+        selectedPlugins: Set<String>,
+    ): List<Stream> {
+        if (streams.isEmpty()) return streams
+        val effectiveSource = if (!AppFeaturePolicy.pluginsEnabled &&
+            source == StreamAutoPlaySource.ENABLED_PLUGINS_ONLY
+        ) {
+            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
+        } else {
+            source
+        }
+        fun isAddonStream(stream: Stream) =
+            stream.addonName in installedAddonNames ||
+                stream.addonName == BuiltInUsenetService.GROUP_NAME
+        val sourceScoped = when (effectiveSource) {
+            StreamAutoPlaySource.ALL_SOURCES -> streams
+            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY ->
+                streams.filter { it.serverTarget != null || isAddonStream(it) }
+            StreamAutoPlaySource.ENABLED_PLUGINS_ONLY ->
+                streams.filter { !isAddonStream(it) }
+        }
+        return sourceScoped.filter { stream ->
+            if (stream.serverTarget != null) {
+                true
+            } else if (isAddonStream(stream)) {
+                selectedAddons.isEmpty() || stream.addonName in selectedAddons
+            } else {
+                selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
+            }
+        }
+    }
+
     fun selectAutoPlayStream(
         streams: List<Stream>,
         mode: StreamAutoPlayMode,
@@ -109,29 +149,13 @@ object StreamAutoPlaySelector {
     ): Stream? {
         if (streams.isEmpty()) return null
 
-        val effectiveSource = if (!AppFeaturePolicy.pluginsEnabled && source == StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
-            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
-        } else {
-            source
-        }
-
-        // Built-in Usenet is a source the user set up like an addon, not a plugin.
-        fun isAddonStream(stream: Stream) =
-            stream.addonName in installedAddonNames || stream.addonName == BuiltInUsenetService.GROUP_NAME
-        val sourceScopedStreams = when (effectiveSource) {
-            StreamAutoPlaySource.ALL_SOURCES -> streams
-            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || isAddonStream(it) }
-            StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> streams.filter { !isAddonStream(it) }
-        }
-        val candidateStreams = sourceScopedStreams.filter { stream ->
-            if (stream.serverTarget != null) {
-                true
-            } else if (isAddonStream(stream)) {
-                selectedAddons.isEmpty() || stream.addonName in selectedAddons
-            } else {
-                selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
-            }
-        }
+        val candidateStreams = scopedStreams(
+            streams = streams,
+            source = source,
+            installedAddonNames = installedAddonNames,
+            selectedAddons = selectedAddons,
+            selectedPlugins = selectedPlugins,
+        )
         // Binge group matching takes priority over mode and source filters — even in MANUAL mode,
         // a persisted binge group should auto-play without showing the picker.
         // Search ALL streams, not just candidateStreams, since binge group reuse should

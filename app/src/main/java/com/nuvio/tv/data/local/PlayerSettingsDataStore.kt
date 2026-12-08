@@ -374,6 +374,8 @@ data class PlayerSettings(
     val resolutionMatchingEnabled: Boolean = false,
     // Stream selection settings
     val streamAutoPlayMode: StreamAutoPlayMode = StreamAutoPlayMode.MANUAL,
+    /** Pick the best-ranked source instead of the first/regex match; independent of [streamAutoPlayMode]. */
+    val streamAutoPlaySmartEnabled: Boolean = false,
     val streamAutoPlaySource: StreamAutoPlaySource = StreamAutoPlaySource.ALL_SOURCES,
     val streamAutoPlaySelectedAddons: Set<String> = emptySet(),
     val streamAutoPlaySelectedPlugins: Set<String> = emptySet(),
@@ -429,7 +431,7 @@ data class PlayerSettings(
      */
     val streamAutoPlayFallbackActive: Boolean
         get() = streamAutoPlayFallbackOnFailure &&
-            streamAutoPlayMode != StreamAutoPlayMode.MANUAL &&
+            (streamAutoPlaySmartEnabled || streamAutoPlayMode != StreamAutoPlayMode.MANUAL) &&
             playerPreference != PlayerPreference.EXTERNAL
 
     /** FFmpeg downmix only runs when the app decoder is preferred. */
@@ -723,6 +725,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val frameRateMatchingModeKey = stringPreferencesKey("frame_rate_matching_mode")
     private val resolutionMatchingEnabledKey = booleanPreferencesKey("resolution_matching_enabled")
     private val streamAutoPlayModeKey = stringPreferencesKey("stream_auto_play_mode")
+    private val streamAutoPlaySmartEnabledKey = booleanPreferencesKey("stream_auto_play_smart_enabled")
     private val streamAutoPlaySourceKey = stringPreferencesKey("stream_auto_play_source")
     private val streamAutoPlaySelectedAddonsKey = stringSetPreferencesKey("stream_auto_play_selected_addons")
     private val streamAutoPlaySelectedPluginsKey = stringSetPreferencesKey("stream_auto_play_selected_plugins")
@@ -1147,6 +1150,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 streamAutoPlayMode = prefs[streamAutoPlayModeKey]?.let {
                     runCatching { StreamAutoPlayMode.valueOf(it) }.getOrDefault(StreamAutoPlayMode.MANUAL)
                 } ?: StreamAutoPlayMode.MANUAL,
+                streamAutoPlaySmartEnabled = prefs[streamAutoPlaySmartEnabledKey] ?: false,
                 streamAutoPlaySource = prefs[streamAutoPlaySourceKey]?.let {
                     runCatching { StreamAutoPlaySource.valueOf(it) }.getOrDefault(StreamAutoPlaySource.ALL_SOURCES)
                 } ?: StreamAutoPlaySource.ALL_SOURCES,
@@ -1540,6 +1544,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setStreamAutoPlayMode(mode: StreamAutoPlayMode) {
         store().edit { prefs ->
             prefs[streamAutoPlayModeKey] = mode.name
+        }
+    }
+
+    suspend fun setStreamAutoPlaySmartEnabled(enabled: Boolean) {
+        store().edit { prefs ->
+            prefs[streamAutoPlaySmartEnabledKey] = enabled
         }
     }
 

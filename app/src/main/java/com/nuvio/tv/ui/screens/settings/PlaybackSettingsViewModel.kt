@@ -550,6 +550,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setStreamAutoPlayMode(mode)
     }
 
+    suspend fun setStreamAutoPlaySmartEnabled(enabled: Boolean) {
+        playerSettingsDataStore.setStreamAutoPlaySmartEnabled(enabled)
+    }
+
     suspend fun setStreamAutoPlaySource(source: StreamAutoPlaySource) {
         playerSettingsDataStore.setStreamAutoPlaySource(source)
     }

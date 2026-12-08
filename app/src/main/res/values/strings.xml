@@ -1043,6 +1043,8 @@
     <string name="autoplay_mode_first">Auto-play first source</string>
     <string name="autoplay_mode_regex">Auto-play regex match</string>
     <string name="autoplay_stream_selection">Auto Stream Selection</string>
+    <string name="autoplay_smart_title">Smart auto-play (best match)</string>
+    <string name="autoplay_smart_sub">Wait for sources, then pick the best stream for this device, language and instant availability.</string>
     <string name="autoplay_post_play_recommendations">Post-play Recommendations</string>
     <string name="autoplay_post_play_recommendations_sub">Show recommendations near the end of movies and series.</string>
     <string name="autoplay_post_play_movie_threshold">Movie Recommendation Timing</string>

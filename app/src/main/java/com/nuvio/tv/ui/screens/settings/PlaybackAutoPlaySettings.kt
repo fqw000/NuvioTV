@@ -98,6 +98,13 @@ internal fun PlaybackStreamSelectionSection(
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
 
+    SettingsToggleRow(
+        title = stringResource(R.string.autoplay_smart_title),
+        subtitle = stringResource(R.string.autoplay_smart_sub),
+        checked = settings.streamAutoPlaySmartEnabled,
+        onToggle = { onUpdate { setStreamAutoPlaySmartEnabled(!settings.streamAutoPlaySmartEnabled) } }
+    )
+
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
         SettingsActionRow(
             title = stringResource(R.string.autoplay_regex_title),
