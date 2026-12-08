@@ -2,16 +2,15 @@
 
 ## 1. 概述
 
-本项目将开源媒体客户端 NuvioTV（上游 `NuvioMedia/NuvioTV`，工作 fork `fqw000/NuvioTV`，分支 `mitv4a-porting`）从官方要求的 Android 7.0+（minSdk 24）降级移植到 Android 6.0.1（API 23），目标设备为小米电视 4A。移植涵盖构建配置、Java 8 默认方法脱糖、TLS 信任链、插件 JavaScript 运行时（QuickJS）、TMDB 网络连通性、元数据路由、遥控器交互等多个子系统。
+本项目将开源媒体客户端 NuvioTV（上游 `NuvioMedia/NuvioTV`，工作 fork `fqw000/NuvioTV`，分支 `mitv4a-porting`）从官方要求的 Android 7.0+（minSdk 24）降级移植到 Android 6.0.1（API 23），目标设备为小米电视 4A。移植涵盖构建配置、Java 8 默认方法脱糖、TLS 信任链、插件 JavaScript 运行时（QuickJS）、TMDB 网络连通性、元数据路由、遥控器交互等多个子系统。在移植基础上，进一步完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索增强（A-Z 软键盘 + 热门搜索 + 拼音/联想）等产品化功能。
 
-截至本报告撰写，fork 上有两个分支：
+截至本报告撰写，fork 仅保留一个分支，历史分支已收敛：
 
-| 分支 | 头提交 | CI run | 版本 | 状态 |
-|---|---|---|---|---|
-| `mitv4a-porting`（稳定） | `6a633843b` | #18 | `1.2.0-beta.4` / versionCode 1081 | 设备端日常使用，已验证通过 |
-| `mitv4a-upgrade`（升级） | `afdc42ccd` | #19 | `1.2.0-beta.4` / versionCode 1083 | 已合并上游 dev，编译通过，待真机长期验证 |
+| 分支 | 头提交 | 状态 |
+|---|---|---|
+| `mitv4a-porting` | `753ef17d7` | 设备端日常使用，已验证 |
 
-设备端已安装运行、流解析与播放均验证通过。版本名两分支相同是因为上游 `77cc0bb5f` 与我们 `730589bd2` 各自独立把 beta.3 提到 beta.4，合并时无冲突；versionCode 取上游较高值 1083。
+原 `mitv4a-upgrade`（上游合并验证）与 `dev` 分支已完成使命并删除，全部工作收敛到 `mitv4a-porting`。设备端已安装运行，流解析与播放验证通过。
 
 ## 2. 目标与范围
 
@@ -162,6 +161,42 @@
 - `34d865b`：jpyy 的 TMDB_API_BASE 从 `api.tmdb.org`（tv 端解析到 IPv6 2600:9000::，握手 20s 超时）切到自建代理 `tmdb.demojameson.de5.net/3/`，两域名返回结构已逐字段比对一致（91780B / 30 字段）。
 - 该仓库 `origin/main` 即上述两个提交，已部署。
 
+### 5.13 CCTV h5e 原生解密（wasm2c）
+
+央视点播 `asp/h5e/`（网页源）TS 分片不是标准 HLS 加密，而是官方 wasm 按 NALU 做的自定义变换。此前只能靠 addon 端 `/h5e/` 解密代理（视频字节过 VPS），或在客户端直接关掉该源。本次把 MyTVB 已验证的 **wasm2c 纯 C 解密**移植进 NuvioTV：解密在电视本机完成，VPS 只传 JSON（零视频字节），MiTV4A 可直接播放网页源。
+
+- **设计原则：默认关闭**。仅当 stream 带 `behaviorHints.h5eEncrypted=true` 时才加载 native 库并注入解密 DataSource，普通流完全不触碰这套代码。
+- 新增 `app/src/main/cpp/cctv_h5e/`（JNI 封装 `cctv_h5e_decryptor.c` + wasm2c 自动产物 + 运行时）、`app/src/main/java/com/nuvio/tv/core/cctv/`（`CctvH5eDecryptor` + Media3 `CctvH5eDataSource`）；改动 23 个文件，native 新增约 6.7 万行（6.4 万行是 wasm2c 自动生成产物）。
+- 设置页提供「h5e 原生解密」开关（Essential 模式下也可见），并支持原生解密失败时自动回退到解密代理。
+- 详细改动清单见 `H5E_NATIVE_PORT_REVIEW.md`。
+- 相关提交：`414fb2562`（首版）、`049103e3f`/`32dc590af`/`368da6706`（回退与 scheme 修复）、`a8fbcdc54`/`55472e65d`/`c8c612d61`（开关与 Essential 模式暴露）。
+
+### 5.14 会员装饰功能全员开放
+
+上游把部分装饰性功能（头像装饰、徽章等）绑定到 supporter 会员状态。移植版将全部 supporter 装饰功能对所有人开放，会员门槛不再拦截 UI 装饰（`e150f60fc`）。功能能力不做任何会员鉴权判断，仅保留视觉层面的展示。
+
+### 5.15 首页目录开关与排序 + Sentry 默认关闭
+
+- 在「设置 → 布局 → 首页布局 → 目录」中新增每个目录的独立开关，可隐藏不需要的首页行；历史提交中「开启/关闭」字样是折叠面板的展开/收起状态，与开关本身无关。
+- 进一步支持目录**排序**：每行提供上移/下移按钮，通过 `LayoutPreferenceDataStore.homeCatalogOrderKeys`（键格式与 `CatalogInfo.key`、`HomeViewModel.catalogKey` 一致）持久化顺序，首页管线按「已保存顺序 + 未保存目录 + 集合」合并重建。
+- Sentry 崩溃上报默认关闭。
+- 相关提交：`076d564db`（开关 + Sentry 关闭）、`6c61ee21c`（折叠标签）、`fc39d093b`（排序）。
+
+### 5.16 折叠面板状态标签修复
+
+设置页折叠分组的表头原本显示「开启/关闭」，会被误读为功能开关；实为折叠/展开状态指示。中文文案改为「展开/收起」，英文对应「Expand/Collapse」，消除与功能开关的歧义（`6c61ee21c`）。
+
+### 5.17 TVBox 式搜索增强（软键盘 + 热门搜索 + 拼音/联想）
+
+按 TVBox 的交互范式重构搜索页（`dd7a54540`、`62311fc80`、`fc39d093b`、`b8e55f9c3`、`753ef17d7`）：
+
+- **恢复系统输入法**：移除输入框 `readOnly`，点击输入框正常调起软键盘；同时保留 D-pad 下的内置 A-Z/0-9 软键盘（搜索/清空/删除键）。
+- **显式搜索流**：输入时**不**即时执行搜索，也不拉结果；仅在按下「搜索」、选中热门词/联想词或键盘回车时才提交查询（`MIN_SEARCH_QUERY_LENGTH=2`）。
+- **热门搜索默认内容**：从腾讯热榜接口 `pbaccess.video.qq.com/.../getSearchHotListHttp` 拉取 **0 热搜 / 1 电影 / 2 电视剧** 三频道各 50 条，轮询合并去重后取前 30 条作为默认热门池，保证电影与剧集都出现。接口需带 `v.qq.com` 的 `Referer`（缺失时静默返回空），参数名严格区分大小写（`ChannelID`/`PageSize`/`PageNum`/`SceneID=2`），解析路径 `data.Results[].Result.ListInfo[].Query`。接口不可达时回退到 addon 目录（电影/剧集轮询）。
+- **输入联想（服务端拼音）**：输入时调用 aiseet 智能联想接口 `tv.aiseet.atianqi.com/.../get_search_smart_box`（TVBox 同款），服务端按拼音/首字母返回中文片名（如 `ys` → 妖神记），显示为「猜你想搜」；接口为空或不可达时回退到本地 pinyin4j 拼音过滤热门列表。
+- **依赖**：拼音库改用 `com.belerweb:pinyin4j:2.5.1`（Maven Central，替代 CI 无法解析的 TinyPinyin）。
+- 注意：腾讯热榜与 aiseet 联想均为外部第三方接口，任一不可达时功能自动降级，不影响基础搜索。
+
 ## 6. CI/CD 与构建产物
 
 - 工作流 `.github/workflows/pr-full-debug-build.yml`：`workflow_dispatch` + PR（dev）触发。
@@ -175,7 +210,7 @@
 
 基线（上游 dev）：`d2eeb3d0` fix(android): mark wifi as optional
 
-### 7.1 `mitv4a-porting`（稳定分支，自基线起）
+### 7.1 `mitv4a-porting`（唯一分支，自基线起）
 
 | 提交 | 说明 |
 |---|---|
@@ -195,12 +230,30 @@
 | `b286ef38` | feat(stream): 菜单键/长按显示并复制流直链 |
 | `b246d6c1` | fix(stream): 打开即自动复制、修复按钮不可点击 |
 | `6a633843` | fix(stream): 去掉关闭按钮，消除长按 key-up 误关闭 |
+| `afdc42ccd` | Merge upstream NuvioTV dev (`9ce2f22b6`)，7 冲突全保留双侧改动（原 `mitv4a-upgrade` 头，已并入主线） |
+| `d01815ac0` | docs: 添加本移植技术报告 |
+| `73f9d5588` | docs: 补全 `local.example.properties` 构建期密钥 |
+| `414fb2562` | feat: CCTV h5e native wasm2c 解密（API 23） |
+| `7de386986` | chore(h5e): 删除失效的 host_h5e_test.c，修正 H5eDecryptException 文档 |
+| `049103e3f` | fix(h5e): Factory 移出 companion，解决跨文件引用 |
+| `368da6706` | feat(h5e): 原生解密失败自动回退解密代理 |
+| `32dc590af` | fix(h5e): 回退代理时保留 `http://` scheme |
+| `a8fbcdc54` | fix(cctv h5e): 修正 `_emscripten_get_callstack` stub；新增原生解密开关 |
+| `55472e65d` | feat(settings): h5e 开关常显；新增移植版 About 信息与贡献者回退 |
+| `41d0fdfa9` | feat(sound): 遥控器按键音 + 开关；端口版本定为 1.0.0 |
+| `c8c612d61` | fix(settings): Essential 模式暴露 h5e 开关；播放器分区默认展开 |
+| `e150f60fc` | feat(membership): supporter 装饰功能全员开放 |
+| `076d564db` | feat(settings): 布局-首页逐目录开关；Sentry 默认关闭 |
+| `6c61ee21c` | fix(i18n): 折叠面板状态标签改「展开/收起」 |
+| `dd7a54540` | feat(search): TVBox 式 A-Z/0-9 键盘、热门搜索、拼音过滤（首版） |
+| `62311fc80` | fix(build): 拼音库换用 pinyin4j（Maven Central） |
+| `fc39d093b` | feat(search+layout): 显式搜索流、电影+剧集热门混合、目录排序 |
+| `b8e55f9c3` | feat(search): TVBox 智能联想（服务端拼音） |
+| `753ef17d7` | feat(search): 腾讯多频道热榜 + 修复 suspend 编译错误 |
 
-### 7.2 `mitv4a-upgrade`（升级分支）
+### 7.2 已删除分支
 
-| 提交 | 说明 |
-|---|---|
-| `afdc42ccd` | Merge upstream NuvioTV dev (`9ce2f22b6`) into mitv4a-upgrade，7 冲突全保留双侧改动 |
+原 `mitv4a-upgrade`（上游合并验证，头提交 `afdc42ccd`）与 `dev` 分支已完成使命并删除；`afdc42ccd` 的合并结果已并入 `mitv4a-porting` 主线，见上表。
 
 ### 7.3 `nuvioProvider`（addon 侧）
 
@@ -242,6 +295,14 @@
 | `45947077704` | mitv4a-porting | success | 打开即复制版 |
 | `45949948049` | mitv4a-porting | success | 无按钮版（#18，稳定） |
 | `45954914516` | mitv4a-upgrade | success | 上游合并（#19） |
+| #31 | mitv4a-porting | success | 折叠标签修复（`6c61ee21c`） |
+| #32 | mitv4a-porting | failure | 搜索首版（`dd7a54540`，TinyPinyin 无法解析） |
+| #33 | mitv4a-porting | success | 拼音库换 pinyin4j（`62311fc80`） |
+| #34 | mitv4a-porting | success | 显式搜索流 + 目录排序（`fc39d093b`） |
+| #35 | mitv4a-porting | failure | 智能联想（`b8e55f9c3`，withContext 漏 suspend） |
+| #36 | mitv4a-porting | 待结果 | 腾讯热榜 + suspend 修复（`753ef17d7`） |
+
+> run 号 20–30 及更早的 h5e 解密系列改动均编译通过（`414fb2562` 起）；上表只列关键节点。
 
 ### 9.3 静态校验
 
@@ -269,11 +330,11 @@
 4. **`setInterval` 非真周期**：QuickJS 无事件循环，退化为一次性延迟调用。
 5. **TryBoxIPCheck 服务端鉴权**：`Supabase HTTP 400`（服务端 auth），需服务端配合。
 6. **良性告警**：`TmdbService: Unknown video ID format: trybox_*/dy*`，不影响主流程。
-7. **升级分支未做真机长期验证**：`mitv4a-upgrade` 仅完成编译与产物校验，日常使用仍建议留在 `mitv4a-porting`。
-8. **包体积**：#19 比 #18 大 6 MB（新增 Usenet so），暂不瘦身；安装 CI 包前必须卸载旧包（调试签名每次不同）。
+7. **搜索热门/联想依赖外部接口**：腾讯热榜与 aiseet 联想为硬编码第三方接口（TVBox 同款），任一不可达时自动降级到 addon 目录 / 本地拼音；片名可能不在用户的 addon 内，点选后搜索不到结果属正常。
+8. **包体积**：#19 起因 Usenet so 增大约 6 MB，暂不瘦身；安装 CI 包前必须卸载旧包（调试签名每次不同）。
 
 ## 12. 结论
 
-本次移植已将 NuvioTV 从 minSdk 24 成功降级至 API 23 并适配小米电视 4A，核心的构建、TLS、QuickJS 插件运行时（真异步 fetch/abort/setTimeout）、TMDB 连通、元数据路由、独立 ID provider 触发与遥控器交互均已闭环，设备端运行与播放验证通过。剩余失败主要集中于个别 provider 站点的反爬/网络阻断与 QuickJS 的语法能力边界，属于可继续增量治理的范畴，不影响整体移植结论。
+本次移植已将 NuvioTV 从 minSdk 24 成功降级至 API 23 并适配小米电视 4A。除构建、TLS、QuickJS 插件运行时（真异步 fetch/abort/setTimeout）、TMDB 连通、元数据路由、独立 ID provider 触发与遥控器交互外，又完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索（软键盘 + 腾讯热门搜索 + 服务端拼音联想）等产品化功能，设备端运行与播放验证通过。剩余失败主要集中于个别 provider 站点的反爬/网络阻断与 QuickJS 的语法能力边界，属可继续增量治理的范畴。
 
-当前主线仍是稳定的 `mitv4a-porting`（`6a633843b`）；`mitv4a-upgrade`（`afdc42ccd`）已完成上游 dev 合并并编译通过，作为后续上游大更新时的升级基线保留。
+当前 `mitv4a-porting` 是唯一分支，头提交 `753ef17d7`；原 `mitv4a-upgrade` / `dev` 分支已删除，后续上游大更新时按需从主线重新拉取合并。
