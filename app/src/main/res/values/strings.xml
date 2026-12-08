@@ -2194,6 +2194,7 @@
     <string name="search_keyboard_clear">Clear</string>
     <string name="search_keyboard_delete">Delete</string>
     <string name="search_hot_title">Hot searches</string>
+    <string name="search_smart_box_title">Search suggestions</string>
     <string name="search_recent_title">Recent searches</string>
     <string name="search_recent_clear">Clear history</string>
     <string name="cd_remove_recent_search">Remove %1$s from recent searches</string>

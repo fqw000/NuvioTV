@@ -48,7 +48,8 @@ data class SearchUiState(
     val posterCardCornerRadiusDp: Int = 12,
     val recentSearches: List<String> = emptyList(),
     val suggestions: List<String> = emptyList(),
-    val hotSearches: List<String> = emptyList()
+    val hotSearches: List<String> = emptyList(),
+    val smartSuggestions: List<String> = emptyList()
 )
 
 @Immutable

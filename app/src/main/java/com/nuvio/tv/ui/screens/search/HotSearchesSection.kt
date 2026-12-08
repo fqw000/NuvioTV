@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 private const val HOT_SEARCH_COLUMNS = 4
@@ -28,6 +26,7 @@ private const val HOT_SEARCH_COLUMNS = 4
 @Composable
 fun HotSearchesSection(
     hotSearches: List<String>,
+    title: String,
     onSearchSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -37,7 +36,7 @@ fun HotSearchesSection(
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
         Text(
-            text = stringResource(R.string.search_hot_title),
+            text = title,
             style = MaterialTheme.typography.titleMedium,
             color = NuvioTheme.colors.TextPrimary
         )

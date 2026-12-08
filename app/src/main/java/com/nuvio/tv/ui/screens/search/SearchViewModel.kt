@@ -35,6 +35,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,7 @@ class SearchViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val serverCatalog: ServerCatalog,
+    private val okHttpClient: okhttp3.OkHttpClient,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -94,6 +96,7 @@ class SearchViewModel @Inject constructor(
     private var suggestionJob: Job? = null
     private var liveSearchJob: Job? = null
     private var hotSearchJob: Job? = null
+    private var smartSuggestionJob: Job? = null
     private var lastRequestKey: String? = null
     private var lastCompletedRequestKey: String? = null
     private var hasRenderedFirstCatalog = false
@@ -121,6 +124,12 @@ class SearchViewModel @Inject constructor(
         /** Hot-search (TVBox-style) pool size and how many catalogs to fan out to. */
         const val MAX_HOT_SEARCHES = 30
         const val MAX_HOT_CATALOGS = 4
+
+        /** TVBox-style server-side pinyin suggestion (smart box). */
+        const val SMART_SUGGESTION_DEBOUNCE_MS = 150L
+        const val MAX_SMART_SUGGESTIONS = 12
+        const val SMART_SUGGESTION_URL =
+            "https://tv.aiseet.atianqi.com/i-tvbin/qtv_video/search/get_search_smart_box"
     }
 
     init {
@@ -383,6 +392,7 @@ class SearchViewModel @Inject constructor(
             it.copy(
                 query = query,
                 suggestions = if (narrowed.isEmpty()) it.suggestions else narrowed,
+                smartSuggestions = emptyList(),
                 error = null,
                 isSearching = false,
                 // Keep whatever is on screen while a keystroke waits to run. Clearing here flashed
@@ -405,14 +415,78 @@ class SearchViewModel @Inject constructor(
         // Drop in-flight requests for the previous keystroke.
         cancelSearchRun()
 
-        // TVBox-style typing: the field change itself does not run the search (nor the
-        // suggestion fetch). The screen narrows the hot-search list client-side instead.
-        // A previously committed search is retired only when the field drops below the
-        // minimum length, so the full hot list shows again. Search runs when the user
-        // presses 搜索 or selects a title.
+        // TVBox-style typing: the field change itself does not run the result search. A
+        // previously committed search is retired only when the field drops below the minimum
+        // length, so the full hot list shows again. Search runs when the user presses 搜索 or
+        // selects a title/suggestion.
         if (query.trim().length < MIN_SEARCH_QUERY_LENGTH) {
             performSearch(query)
         }
+
+        // Server-side pinyin suggestion (the TVBox smart box): returns Chinese titles for the
+        // typed prefix, e.g. "ys" -> "妖神记". Local pinyin filtering of the hot list remains
+        // the fallback in the UI when this is empty or the endpoint is unreachable.
+        if (query.trim().isNotEmpty()) {
+            scheduleSmartSuggestions(query.trim())
+        } else {
+            smartSuggestionJob?.cancel()
+            _uiState.update { it.copy(smartSuggestions = emptyList()) }
+        }
+    }
+
+    private fun scheduleSmartSuggestions(query: String) {
+        smartSuggestionJob?.cancel()
+        smartSuggestionJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(SMART_SUGGESTION_DEBOUNCE_MS)
+            val keywords = try {
+                fetchSmartSuggestions(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (_uiState.value.query.trim() == query) {
+                _uiState.update { it.copy(smartSuggestions = keywords) }
+            }
+        }
+    }
+
+    /** Calls the TVBox smart-box endpoint and extracts candidate keywords. */
+    private fun fetchSmartSuggestions(query: String): List<String> =
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+            val url = "$SMART_SUGGESTION_URL?format=json&page_num=0&page_size=50&key=$encoded"
+            val request = okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0")
+                .get()
+                .build()
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use emptyList()
+                val body = response.body?.string() ?: return@use emptyList()
+                parseSmartSuggestions(body)
+            }
+        }
+
+    private fun parseSmartSuggestions(json: String): List<String> {
+        val root = org.json.JSONObject(json)
+        val groupData = root.getJSONObject("data")
+            .getJSONObject("search_data")
+            .getJSONArray("vecGroupData")
+            .getJSONObject(0)
+            .getJSONArray("group_data")
+        val keywords = mutableListOf<String>()
+        for (index in 0 until groupData.length()) {
+            val keyword = groupData.getJSONObject(index)
+                .getJSONObject("dtReportInfo")
+                .getJSONObject("reportData")
+                .optString("keyword_txt")
+            if (keyword.isNotBlank() && keyword !in keywords) {
+                keywords.add(keyword)
+            }
+            if (keywords.size >= MAX_SMART_SUGGESTIONS) break
+        }
+        return keywords
     }
 
     /** Match rank for [title], lower being better, or null when it does not match [queryLower]. */

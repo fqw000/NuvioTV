@@ -325,12 +325,16 @@ fun SearchScreen(
     val trimmedQuery = remember(uiState.query) { uiState.query.trim() }
     val trimmedSubmittedQuery = remember(uiState.submittedQuery) { uiState.submittedQuery.trim() }
 
-    // TVBox-style hot searches, filtered client-side by the typed prefix (incl. pinyin first
-    // letters). An empty query shows the full pool.
-    val filteredHotSearches = remember(uiState.hotSearches, uiState.query) {
+    // TVBox-style search hints. Empty query shows the hot-search pool. While typing, the
+    // server-side smart box (pinyin) drives the list; when it is empty or unreachable, fall
+    // back to local pinyin filtering of the hot list.
+    val displayedSearchHints = remember(uiState.hotSearches, uiState.smartSuggestions, uiState.query) {
         val query = uiState.query.trim()
-        if (query.isEmpty()) uiState.hotSearches
-        else uiState.hotSearches.filter { PinyinUtils.matchesQuery(it, query) }
+        when {
+            query.isEmpty() -> uiState.hotSearches
+            uiState.smartSuggestions.isNotEmpty() -> uiState.smartSuggestions
+            else -> uiState.hotSearches.filter { PinyinUtils.matchesQuery(it, query) }
+        }
     }
 
     // Stable per-row state maps — mirrors ClassicHomeContent pattern so
@@ -695,7 +699,11 @@ fun SearchScreen(
             if (uiState.submittedQuery.isBlank()) {
                 item(key = "hot_searches") {
                     HotSearchesSection(
-                        hotSearches = filteredHotSearches,
+                        hotSearches = displayedSearchHints,
+                        title = stringResource(
+                            if (uiState.query.trim().isEmpty()) R.string.search_hot_title
+                            else R.string.search_smart_box_title
+                        ),
                         onSearchSelected = submitRecentSearch,
                         modifier = Modifier.padding(horizontal = 52.dp)
                     )

@@ -1933,6 +1933,7 @@
     <string name="search_keyboard_clear">清空</string>
     <string name="search_keyboard_delete">删除</string>
     <string name="search_hot_title">热门搜索</string>
+    <string name="search_smart_box_title">猜你想搜</string>
     <string name="search_recent_title">最近的搜索</string>
     <string name="search_recent_clear">清除历史记录</string>
     <string name="cd_remove_recent_search">从最近搜索中移除 %1$s</string>
