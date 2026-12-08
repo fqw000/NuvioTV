@@ -1180,6 +1180,10 @@ private fun SearchInputField(
     var isDiscoverButtonFocused by remember { mutableStateOf(false) }
     var isVoiceButtonFocused by remember { mutableStateOf(false) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The field stays read-only until the user explicitly opens it (OK / DPAD_CENTER). This keeps
+    // a mere D-pad focus from auto-starting the IME input session, so focus navigation and the
+    // on-screen A-Z keyboard stay usable; the system IME only appears on an explicit open.
+    var isEditing by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
@@ -1325,9 +1329,29 @@ private fun SearchInputField(
                 }
                 .onFocusChanged { focusState ->
                     onSearchFieldFocusChanged(focusState.isFocused)
+                    // Leaving the field (to results, keyboard, etc.) exits the editing session.
+                    if (!focusState.isFocused) isEditing = false
                 }
                 .onPreviewKeyEvent { keyEvent ->
                     when (keyEvent.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_CENTER -> {
+                            // Explicit open (OK) enters the IME editing session.
+                            if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                isEditing = true
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+
+                        KeyEvent.KEYCODE_BACK -> {
+                            // First Back exits the editing session and keeps focus on the field;
+                            // a later Back falls through to the normal system back (home).
+                            if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && isEditing) {
+                                isEditing = false
+                                keyboardController?.hide()
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+
                         KeyEvent.KEYCODE_ENTER,
                         KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                             if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
@@ -1376,6 +1400,7 @@ private fun SearchInputField(
                 }
             ),
             singleLine = true,
+            readOnly = !isEditing,
             shape = RoundedCornerShape(NuvioTheme.radii.md),
             placeholder = {
                 Text(
