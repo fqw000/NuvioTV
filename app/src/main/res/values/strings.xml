@@ -2197,6 +2197,8 @@
     <string name="search_smart_box_title">Search suggestions</string>
     <string name="search_recent_title">Recent searches</string>
     <string name="search_recent_clear">Clear history</string>
+    <string name="search_recent_select_delete">Select to delete</string>
+    <string name="search_recent_delete_done">Done</string>
     <string name="cd_remove_recent_search">Remove %1$s from recent searches</string>
     <string name="search_voice_no_speech">No speech detected. Try again.</string>
     <string name="search_voice_mic_permission">Microphone permission is required for voice search.</string>

@@ -116,12 +116,12 @@ private fun KeyboardKey(
                 color = NuvioTheme.colors.BackgroundCard,
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             )
-            .padding(vertical = 12.dp),
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = NuvioTheme.colors.TextPrimary
         )
     }

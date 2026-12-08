@@ -3,6 +3,8 @@ package com.nuvio.tv.ui.screens.search
 sealed interface SearchEvent {
     data class QueryChanged(val query: String) : SearchEvent
     data object SubmitSearch : SearchEvent
+    /** Explicit clear (清空): retire the committed search and return to the hot/suggestion area. */
+    data object ClearQuery : SearchEvent
     /** Moving from the text input to the results confirms the current search (see #2928 review). */
     data object RememberSearchFromTextInput : SearchEvent
     data object ClearRecentSearches : SearchEvent

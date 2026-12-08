@@ -1936,6 +1936,8 @@
     <string name="search_smart_box_title">猜你想搜</string>
     <string name="search_recent_title">最近的搜索</string>
     <string name="search_recent_clear">清除历史记录</string>
+    <string name="search_recent_select_delete">选择删除</string>
+    <string name="search_recent_delete_done">完成</string>
     <string name="cd_remove_recent_search">从最近搜索中移除 %1$s</string>
     <string name="search_voice_no_speech">未检测到语音。请重试。</string>
     <string name="search_voice_mic_permission">语音搜索需要麦克风权限。</string>

@@ -426,6 +426,7 @@ class SearchViewModel @Inject constructor(
         when (event) {
             is SearchEvent.QueryChanged -> onQueryChanged(event.query)
             SearchEvent.SubmitSearch -> submitSearch()
+            SearchEvent.ClearQuery -> onClearQuery()
             SearchEvent.RememberSearchFromTextInput -> rememberSearchFromTextInput()
             SearchEvent.ClearRecentSearches -> clearRecentSearches()
             is SearchEvent.RemoveRecentSearch -> removeRecentSearch(event.query)
@@ -513,6 +514,17 @@ class SearchViewModel @Inject constructor(
             smartSuggestionJob?.cancel()
             _uiState.update { it.copy(smartSuggestions = emptyList()) }
         }
+    }
+
+    /**
+     * Explicit clear (清空). Unlike an empty [onQueryChanged] transition, which may be a Compose
+     * recomposition artifact, this is unambiguous user intent: retire the committed search and
+     * return to the hot/suggestion area.
+     */
+    private fun onClearQuery() {
+        smartSuggestionJob?.cancel()
+        _uiState.update { it.copy(smartSuggestions = emptyList()) }
+        performSearch("")
     }
 
     private fun scheduleSmartSuggestions(query: String) {

@@ -105,6 +105,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
+import com.nuvio.tv.ui.components.FocusMarqueeText
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
@@ -174,6 +175,14 @@ fun SearchScreen(
     val didRestoreSearchFocus = remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+
+    // Results are showing: the on-screen keyboard gives its space back and the system IME is
+    // dismissed. Clearing/submitting back to an empty state makes the keyboard area visible again.
+    LaunchedEffect(uiState.submittedQuery) {
+        if (uiState.submittedQuery.isNotBlank()) {
+            keyboardController?.hide()
+        }
+    }
     // Latches the Back-to-field step until the user navigates, types or submits. Focus alone cannot
     // lift it: closing the Fire TV keyboard moves focus into the recent searches with no key press,
     // which would otherwise re-enable this handler.
@@ -685,15 +694,17 @@ fun SearchScreen(
                 )
             }
 
-            item(key = "search_keyboard") {
-                SearchKeyboard(
-                    onKey = { key -> handleQueryChanged(uiState.query + key) },
-                    onSearch = { submitCurrentQuery(uiState.query.trim()) },
-                    onClear = { handleQueryChanged("") },
-                    onDelete = { handleQueryChanged(uiState.query.dropLast(1)) },
-                    modifier = Modifier.padding(horizontal = 52.dp),
-                    entryFocusRequester = keyboardFocusRequester
-                )
+            if (uiState.submittedQuery.isBlank()) {
+                item(key = "search_keyboard") {
+                    SearchKeyboard(
+                        onKey = { key -> handleQueryChanged(uiState.query + key) },
+                        onSearch = { submitCurrentQuery(uiState.query.trim()) },
+                        onClear = { viewModel.onEvent(SearchEvent.ClearQuery) },
+                        onDelete = { handleQueryChanged(uiState.query.dropLast(1)) },
+                        modifier = Modifier.padding(horizontal = 52.dp),
+                        entryFocusRequester = keyboardFocusRequester
+                    )
+                }
             }
 
             if (uiState.submittedQuery.isBlank()) {
@@ -1014,28 +1025,9 @@ private fun RecentSearchesSection(
     emptyHistoryFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val searchFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    val removeFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    var pendingDownwardFocus by remember { mutableStateOf<Pair<String, String>?>(null) }
-    // Downward focus enters the query column. The remove buttons are reached with right.
-    val firstSearchFocusRequester = searchFocusRequesters.getOrPut(recentSearches.first()) {
-        FocusRequester()
-    }
-    LaunchedEffect(recentSearches, pendingDownwardFocus) {
-        val visibleQueries = recentSearches.toSet()
-        searchFocusRequesters.keys.retainAll(visibleQueries)
-        removeFocusRequesters.keys.retainAll(visibleQueries)
+    var deleteMode by remember { mutableStateOf(false) }
+    val firstSearchFocusRequester = remember { FocusRequester() }
 
-        val (removedQuery, replacementQuery) = pendingDownwardFocus
-            ?: return@LaunchedEffect
-        if (removedQuery !in visibleQueries) {
-            removeFocusRequesters[replacementQuery]?.let { requester ->
-                runCatching { requester.requestFocus() }
-            }
-            pendingDownwardFocus = null
-        }
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1043,7 +1035,7 @@ private fun RecentSearchesSection(
             .onFocusChanged { state ->
                 onSectionFocusChanged(state.hasFocus || state.isFocused)
             },
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1055,157 +1047,110 @@ private fun RecentSearchesSection(
                 style = androidx.tv.material3.MaterialTheme.typography.titleMedium,
                 color = NuvioTheme.colors.TextPrimary
             )
-            Button(
-                onClick = onClearHistory,
-                modifier = Modifier
-                    .focusRequester(clearHistoryFocusRequester)
-                    .focusProperties {
-                        down = firstSearchFocusRequester
-                    },
-                colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary,
-                    focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                    focusedContentColor = NuvioTheme.colors.Primary
-                ),
-                shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
-            ) {
-                Text(text = stringResource(R.string.search_recent_clear))
+            Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
+                Button(
+                    onClick = { deleteMode = !deleteMode },
+                    colors = ButtonDefaults.colors(
+                        containerColor = NuvioTheme.colors.BackgroundCard,
+                        contentColor = if (deleteMode) NuvioTheme.colors.Error else NuvioTheme.colors.TextPrimary,
+                        focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                        focusedContentColor = if (deleteMode) NuvioTheme.colors.Error else NuvioTheme.colors.Primary
+                    ),
+                    shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (deleteMode) R.string.search_recent_delete_done
+                            else R.string.search_recent_select_delete
+                        )
+                    )
+                }
+                Button(
+                    onClick = onClearHistory,
+                    modifier = Modifier
+                        .focusRequester(clearHistoryFocusRequester)
+                        .focusProperties {
+                            down = firstSearchFocusRequester
+                        },
+                    colors = ButtonDefaults.colors(
+                        containerColor = NuvioTheme.colors.BackgroundCard,
+                        contentColor = NuvioTheme.colors.TextPrimary,
+                        focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                        focusedContentColor = NuvioTheme.colors.Primary
+                    ),
+                    shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                ) {
+                    Text(text = stringResource(R.string.search_recent_clear))
+                }
             }
         }
 
-        recentSearches.forEachIndexed { index, recentQuery ->
-            key(recentQuery) {
-                val searchFocusRequester = searchFocusRequesters.getOrPut(recentQuery) {
-                    FocusRequester()
-                }
-                val removeFocusRequester = removeFocusRequesters.getOrPut(recentQuery) {
-                    FocusRequester()
-                }
-                val previousRemoveFocusRequester = if (index == 0) {
-                    clearHistoryFocusRequester
-                } else {
-                    removeFocusRequesters.getOrPut(recentSearches[index - 1]) { FocusRequester() }
-                }
-                val nextRemoveFocusRequester = recentSearches.getOrNull(index + 1)?.let {
-                    removeFocusRequesters.getOrPut(it) { FocusRequester() }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    var isSearchFocused by remember(recentQuery) { mutableStateOf(false) }
-                    val searchScale by animateFloatAsState(
-                        targetValue = if (isSearchFocused) 1.02f else 1f,
-                        animationSpec = tween(durationMillis = 140),
-                        label = "recentSearchScale"
-                    )
-                    Button(
-                        onClick = { onSearchSelected(recentQuery) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(searchFocusRequester)
-                            .focusProperties {
-                                if (isRtl) {
-                                    left = removeFocusRequester
-                                } else {
-                                    right = removeFocusRequester
-                                }
-                            }
-                            .onFocusChanged { isSearchFocused = it.isFocused }
-                            .graphicsLayer {
-                                scaleX = searchScale
-                                scaleY = searchScale
-                                transformOrigin = TransformOrigin(
-                                    pivotFractionX = if (isRtl) 1f else 0f,
-                                    pivotFractionY = 0.5f
-                                )
-                            },
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
-                            contentColor = NuvioTheme.colors.TextPrimary,
-                            focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                            focusedContentColor = NuvioTheme.colors.Primary
-                        ),
-                        scale = ButtonDefaults.scale(focusedScale = 1f),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
-                    ) {
-                        Text(
-                            text = recentQuery,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    var isRemoveFocused by remember(recentQuery) { mutableStateOf(false) }
-                    TvIconButton(
+        recentSearches.chunked(RECENT_SEARCH_COLUMNS).forEachIndexed { rowIndex, rowTitles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+            ) {
+                rowTitles.forEachIndexed { columnIndex, recentQuery ->
+                    val isFirstItem = rowIndex == 0 && columnIndex == 0
+                    RecentSearchButton(
+                        query = recentQuery,
+                        deleteMode = deleteMode,
                         onClick = {
-                            val nextQuery = recentSearches.getOrNull(index + 1)
-                            val previousQuery = recentSearches.getOrNull(index - 1)
-                            when {
-                                nextQuery != null -> {
-                                    pendingDownwardFocus = recentQuery to nextQuery
-                                }
-                                previousQuery != null -> {
-                                    runCatching {
-                                        removeFocusRequesters.getValue(previousQuery).requestFocus()
-                                    }
-                                }
-                                else -> {
+                            if (deleteMode) {
+                                if (recentSearches.size == 1) {
                                     runCatching { emptyHistoryFocusRequester.requestFocus() }
                                 }
+                                onRemoveSearch(recentQuery)
+                            } else {
+                                onSearchSelected(recentQuery)
                             }
-                            onRemoveSearch(recentQuery)
                         },
                         modifier = Modifier
-                            .focusRequester(removeFocusRequester)
-                            .focusProperties {
-                                up = previousRemoveFocusRequester
-                                down = nextRemoveFocusRequester ?: FocusRequester.Cancel
-                                if (isRtl) {
-                                    right = searchFocusRequester
-                                } else {
-                                    left = searchFocusRequester
-                                }
-                            }
-                            .onFocusChanged { isRemoveFocused = it.isFocused }
-                            .size(36.dp)
+                            .weight(1f)
                             .then(
-                                if (isRemoveFocused) {
-                                    Modifier.border(
-                                        width = NuvioTheme.spacing.xxs,
-                                        color = NuvioTheme.colors.FocusRing,
-                                        shape = RoundedCornerShape(NuvioTheme.radii.md)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        colors = TvIconButtonDefaults.colors(
-                            containerColor = Color.Transparent,
-                            focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                            contentColor = NuvioTheme.colors.TextPrimary,
-                            focusedContentColor = NuvioTheme.colors.TextPrimary
-                        ),
-                        scale = TvIconButtonDefaults.scale(focusedScale = 1f),
-                        shape = TvIconButtonDefaults.shape(
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(
-                                R.string.cd_remove_recent_search,
-                                recentQuery
-                            ),
-                            modifier = Modifier.size(18.dp),
-                            tint = NuvioTheme.colors.TextPrimary
-                        )
-                    }
+                                if (isFirstItem) Modifier.focusRequester(firstSearchFocusRequester)
+                                else Modifier
+                            )
+                    )
+                }
+                repeat(RECENT_SEARCH_COLUMNS - rowTitles.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+private const val RECENT_SEARCH_COLUMNS = 4
+
+@Composable
+private fun RecentSearchButton(
+    query: String,
+    deleteMode: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    Button(
+        onClick = onClick,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        colors = ButtonDefaults.colors(
+            containerColor = NuvioTheme.colors.BackgroundCard,
+            contentColor = if (deleteMode) NuvioTheme.colors.Error else NuvioTheme.colors.TextPrimary,
+            focusedContainerColor = if (deleteMode) NuvioTheme.colors.Error else NuvioTheme.colors.FocusBackground,
+            focusedContentColor = if (deleteMode) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.Primary
+        ),
+        contentPadding = PaddingValues(
+            horizontal = NuvioTheme.spacing.md,
+            vertical = NuvioTheme.spacing.xs
+        ),
+        shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+    ) {
+        FocusMarqueeText(
+            text = query,
+            focused = focused,
+            style = androidx.tv.material3.MaterialTheme.typography.titleMedium
+        )
     }
 }
 
