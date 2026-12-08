@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1075,53 +1079,55 @@ private fun RecentSearchesSection(
             }
         }
 
-        recentSearches.chunked(RECENT_SEARCH_COLUMNS).forEachIndexed { rowIndex, rowTitles ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-            ) {
-                rowTitles.forEachIndexed { columnIndex, recentQuery ->
-                    RecentSearchButton(
-                        query = recentQuery,
-                        deleteMode = deleteMode,
-                        onClick = {
-                            if (deleteMode) {
-                                // Move focus to a surviving neighbour before the focused item is
-                                // removed, so the grid keeps focus and stays in delete mode.
-                                val currentIndex = recentSearches.indexOf(recentQuery)
-                                val nextFocus = recentSearches.getOrNull(currentIndex + 1)
-                                    ?.let { itemFocusRequesters[it] }
-                                val prevFocus = recentSearches.getOrNull(currentIndex - 1)
-                                    ?.let { itemFocusRequesters[it] }
-                                when {
-                                    nextFocus != null -> runCatching { nextFocus.requestFocus() }
-                                    prevFocus != null -> runCatching { prevFocus.requestFocus() }
-                                    else -> {
-                                        // Last remaining item: exit delete mode before the section
-                                        // empties, so the next session starts in normal search mode.
-                                        deleteMode = false
-                                        runCatching { emptyHistoryFocusRequester.requestFocus() }
-                                    }
+        LazyHorizontalGrid(
+            rows = GridCells.Fixed(RECENT_SEARCH_ROWS),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(RECENT_SEARCH_GRID_HEIGHT),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+        ) {
+            items(recentSearches, key = { it }) { recentQuery ->
+                RecentSearchButton(
+                    query = recentQuery,
+                    deleteMode = deleteMode,
+                    onClick = {
+                        if (deleteMode) {
+                            // Move focus to a surviving neighbour before the focused item is
+                            // removed, so the grid keeps focus and stays in delete mode.
+                            val currentIndex = recentSearches.indexOf(recentQuery)
+                            val nextFocus = recentSearches.getOrNull(currentIndex + 1)
+                                ?.let { itemFocusRequesters[it] }
+                            val prevFocus = recentSearches.getOrNull(currentIndex - 1)
+                                ?.let { itemFocusRequesters[it] }
+                            when {
+                                nextFocus != null -> runCatching { nextFocus.requestFocus() }
+                                prevFocus != null -> runCatching { prevFocus.requestFocus() }
+                                else -> {
+                                    // Last remaining item: exit delete mode before the section
+                                    // empties, so the next session starts in normal search mode.
+                                    deleteMode = false
+                                    runCatching { emptyHistoryFocusRequester.requestFocus() }
                                 }
-                                onRemoveSearch(recentQuery)
-                            } else {
-                                onSearchSelected(recentQuery)
                             }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(itemFocusRequesters.getValue(recentQuery))
-                    )
-                }
-                repeat(RECENT_SEARCH_COLUMNS - rowTitles.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                            onRemoveSearch(recentQuery)
+                        } else {
+                            onSearchSelected(recentQuery)
+                        }
+                    },
+                    modifier = Modifier
+                        .width(RECENT_SEARCH_ITEM_WIDTH)
+                        .fillMaxHeight()
+                        .focusRequester(itemFocusRequesters.getValue(recentQuery))
+                )
             }
         }
     }
 }
 
-private const val RECENT_SEARCH_COLUMNS = 4
+private const val RECENT_SEARCH_ROWS = 3
+private val RECENT_SEARCH_GRID_HEIGHT = 168.dp
+private val RECENT_SEARCH_ITEM_WIDTH = 190.dp
 
 @Composable
 private fun RecentSearchButton(

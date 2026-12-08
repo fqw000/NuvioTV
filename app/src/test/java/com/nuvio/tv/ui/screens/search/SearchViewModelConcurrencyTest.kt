@@ -105,7 +105,7 @@ class SearchViewModelConcurrencyTest {
         viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { history.saveRecentSearch("Deep Cover", 8) }
+        coVerify(exactly = 1) { history.saveRecentSearch("Deep Cover", SearchViewModel.MAX_RECENT_SEARCHES) }
     }
 
     private fun newViewModel(

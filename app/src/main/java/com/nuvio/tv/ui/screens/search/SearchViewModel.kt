@@ -122,7 +122,7 @@ class SearchViewModel @Inject constructor(
         const val MAX_SUGGESTIONS = 8
         /** Splits titles and queries into words. */
         private val WORD_SEPARATOR = Regex("[^\\p{L}\\p{N}]+")
-        const val MAX_RECENT_SEARCHES = 8
+        const val MAX_RECENT_SEARCHES = 30
 
         /** Hot-search (TVBox-style) pool size and how many catalogs to fan out to. */
         const val MAX_HOT_SEARCHES = 30
@@ -130,7 +130,7 @@ class SearchViewModel @Inject constructor(
 
         /** TVBox-style server-side pinyin suggestion (smart box). */
         const val SMART_SUGGESTION_DEBOUNCE_MS = 150L
-        const val MAX_SMART_SUGGESTIONS = 12
+        const val MAX_SMART_SUGGESTIONS = 30
         const val SMART_SUGGESTION_URL =
             "https://tv.aiseet.atianqi.com/i-tvbin/qtv_video/search/get_search_smart_box"
 
