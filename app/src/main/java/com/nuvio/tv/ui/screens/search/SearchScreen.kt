@@ -445,24 +445,25 @@ fun SearchScreen(
     val handleQueryChanged: (String) -> Unit = { nextQuery ->
         // An IME that re-commits the same text on dismiss is not a real edit. Skipping it also
         // keeps a pending "move focus to results" from being cancelled right after a submit.
-        if (nextQuery == uiState.query) return@handleQueryChanged
-        // A real edit is user intent.
-        backToFieldLatched = false
-        val previousQuery = uiState.query.trim()
-        val trimmedNextQuery = nextQuery.trim()
-        val selectedSuggestion = trimmedNextQuery.length >= MIN_SEARCH_QUERY_LENGTH &&
-            trimmedNextQuery != trimmedSubmittedQuery &&
-            uiState.suggestions.any { it.equals(trimmedNextQuery, ignoreCase = true) } &&
-            trimmedNextQuery.startsWith(previousQuery, ignoreCase = true) &&
-            trimmedNextQuery.length - previousQuery.length > 1
+        if (nextQuery != uiState.query) {
+            // A real edit is user intent.
+            backToFieldLatched = false
+            val previousQuery = uiState.query.trim()
+            val trimmedNextQuery = nextQuery.trim()
+            val selectedSuggestion = trimmedNextQuery.length >= MIN_SEARCH_QUERY_LENGTH &&
+                trimmedNextQuery != trimmedSubmittedQuery &&
+                uiState.suggestions.any { it.equals(trimmedNextQuery, ignoreCase = true) } &&
+                trimmedNextQuery.startsWith(previousQuery, ignoreCase = true) &&
+                trimmedNextQuery.length - previousQuery.length > 1
 
-        focusResults = false
-        pendingFocusMoveToResultsQuery = null
-        pendingFocusMoveSawSearching = false
-        pendingFocusMoveHadExistingSearchRows = false
-        viewModel.onEvent(SearchEvent.QueryChanged(nextQuery))
-        if (selectedSuggestion) {
-            submitCurrentQuery(trimmedNextQuery)
+            focusResults = false
+            pendingFocusMoveToResultsQuery = null
+            pendingFocusMoveSawSearching = false
+            pendingFocusMoveHadExistingSearchRows = false
+            viewModel.onEvent(SearchEvent.QueryChanged(nextQuery))
+            if (selectedSuggestion) {
+                submitCurrentQuery(trimmedNextQuery)
+            }
         }
     }
     val submitRecentSearch: (String) -> Unit = { recentQuery ->
