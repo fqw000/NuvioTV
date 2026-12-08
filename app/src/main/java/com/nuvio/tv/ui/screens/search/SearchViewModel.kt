@@ -130,6 +130,11 @@ class SearchViewModel @Inject constructor(
         const val MAX_SMART_SUGGESTIONS = 12
         const val SMART_SUGGESTION_URL =
             "https://tv.aiseet.atianqi.com/i-tvbin/qtv_video/search/get_search_smart_box"
+
+        /** Tencent hot-search list (current trending queries). */
+        const val HOT_SEARCH_API_URL =
+            "https://pbaccess.video.qq.com/trpc.tencentvideohotlistdata.hotlistdata.DoSearchHotListHttp/getSearchHotListHttp"
+        const val HOT_SEARCH_API_REFERER = "https://v.qq.com/ranks/pages/index.html?t=hotsearch"
     }
 
     init {
@@ -228,63 +233,136 @@ class SearchViewModel @Inject constructor(
         if (_uiState.value.hotSearches.isNotEmpty()) return
         hotSearchJob?.cancel()
         hotSearchJob = viewModelScope.launch {
-            val addons = try {
-                addonRepository.getInstalledAddons().first().enabledAddons()
+            // Primary: Tencent hot search list (real trending). Fallback: addon catalogs.
+            val apiTitles = try {
+                fetchHotSearchesFromApi()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
+                emptyList()
+            }
+            if (apiTitles.isNotEmpty()) {
+                _uiState.update { it.copy(hotSearches = apiTitles.take(MAX_HOT_SEARCHES)) }
                 return@launch
             }
 
-            val candidates = addons.flatMap { addon ->
-                addon.catalogs
-                    .filter { !it.isSearchOnlyCatalog() }
-                    .map { addon to it }
-            }
-            val preferred = candidates.filter { (_, catalog) -> isHotCatalog(catalog) }
-            val others = candidates.filter { (_, catalog) -> !isHotCatalog(catalog) }
-            val ordered = (interleaveMovieAndSeries(preferred) + interleaveMovieAndSeries(others))
-                .distinctBy { (addon, catalog) -> addon.id to catalog.id }
+            val addonTitles = fetchHotSearchesFromAddons()
+            _uiState.update { it.copy(hotSearches = addonTitles.take(MAX_HOT_SEARCHES)) }
+        }
+    }
 
-            // Titles per catalog, so movie and series catalogs can be round-robin merged below
-            // instead of one catalog filling the whole pool.
-            val titlesByCatalog = mutableListOf<List<String>>()
-            var fetchedCatalogs = 0
-            for ((addon, catalog) in ordered) {
-                if (fetchedCatalogs >= MAX_HOT_CATALOGS) break
-                fetchedCatalogs++
-                try {
-                    catalogRepository.getCatalog(
-                        addonBaseUrl = addon.baseUrl,
-                        addonId = addon.id,
-                        addonName = addon.displayName,
-                        catalogId = catalog.id,
-                        catalogName = catalog.name,
-                        type = catalog.apiType,
-                        skip = 0,
-                        skipStep = 100,
-                        supportsSkip = false,
-                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-                    ).collect { result ->
-                        if (result is NetworkResult.Success) {
-                            titlesByCatalog.add(result.data.items.map { it.name }.distinct())
-                        }
+    /**
+     * Calls the Tencent hot-search endpoint for several channels (热搜/电影/电视剧) and
+     * round-robin merges the trending queries so both movies and series appear near the top.
+     * ChannelIDs are case-sensitive and the request needs the v.qq.com Referer or it returns
+     * an empty payload.
+     */
+    private suspend fun fetchHotSearchesFromApi(): List<String> =
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val channelIds = listOf("0", "1", "2") // 热搜 / 电影 / 电视剧
+            val titlesByChannel = channelIds.map { channelId ->
+                val url = "$HOT_SEARCH_API_URL?ChannelID=$channelId&PageSize=50&PageNum=0&SceneID=2"
+                val request = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0")
+                    .header("Referer", HOT_SEARCH_API_REFERER)
+                    .get()
+                    .build()
+                okHttpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        emptyList()
+                    } else {
+                        parseHotSearches(response.body?.string().orEmpty())
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Ignore per-catalog failures for the hot-search pool.
                 }
             }
 
             val merged = LinkedHashSet<String>()
-            val maxCatalogSize = titlesByCatalog.maxOfOrNull { it.size } ?: 0
-            for (position in 0 until maxCatalogSize) {
-                titlesByCatalog.forEach { names ->
-                    names.getOrNull(position)?.let(merged::add)
+            val maxChannelSize = titlesByChannel.maxOfOrNull { it.size } ?: 0
+            for (position in 0 until maxChannelSize) {
+                titlesByChannel.forEach { titles ->
+                    titles.getOrNull(position)?.let(merged::add)
                 }
                 if (merged.size >= MAX_HOT_SEARCHES) break
             }
-            _uiState.update { it.copy(hotSearches = merged.take(MAX_HOT_SEARCHES)) }
+            merged.toList()
         }
+
+    private fun parseHotSearches(json: String): List<String> {
+        val root = org.json.JSONObject(json)
+        val listInfo = root.getJSONObject("data")
+            .getJSONArray("Results")
+            .getJSONObject(0)
+            .getJSONObject("Result")
+            .getJSONArray("ListInfo")
+        val titles = mutableListOf<String>()
+        for (index in 0 until listInfo.length()) {
+            val query = listInfo.getJSONObject(index).optString("Query")
+            if (query.isNotBlank() && query !in titles) {
+                titles.add(query)
+            }
+            if (titles.size >= MAX_HOT_SEARCHES) break
+        }
+        return titles
+    }
+
+    private suspend fun fetchHotSearchesFromAddons(): List<String> {
+        val addons = try {
+            addonRepository.getInstalledAddons().first().enabledAddons()
+        } catch (_: Exception) {
+            return emptyList()
+        }
+
+        val candidates = addons.flatMap { addon ->
+            addon.catalogs
+                .filter { !it.isSearchOnlyCatalog() }
+                .map { addon to it }
+        }
+        val preferred = candidates.filter { (_, catalog) -> isHotCatalog(catalog) }
+        val others = candidates.filter { (_, catalog) -> !isHotCatalog(catalog) }
+        val ordered = (interleaveMovieAndSeries(preferred) + interleaveMovieAndSeries(others))
+            .distinctBy { (addon, catalog) -> addon.id to catalog.id }
+
+        // Titles per catalog, so movie and series catalogs can be round-robin merged below
+        // instead of one catalog filling the whole pool.
+        val titlesByCatalog = mutableListOf<List<String>>()
+        var fetchedCatalogs = 0
+        for ((addon, catalog) in ordered) {
+            if (fetchedCatalogs >= MAX_HOT_CATALOGS) break
+            fetchedCatalogs++
+            try {
+                catalogRepository.getCatalog(
+                    addonBaseUrl = addon.baseUrl,
+                    addonId = addon.id,
+                    addonName = addon.displayName,
+                    catalogId = catalog.id,
+                    catalogName = catalog.name,
+                    type = catalog.apiType,
+                    skip = 0,
+                    skipStep = 100,
+                    supportsSkip = false,
+                    posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                ).collect { result ->
+                    if (result is NetworkResult.Success) {
+                        titlesByCatalog.add(result.data.items.map { it.name }.distinct())
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Ignore per-catalog failures for the hot-search pool.
+            }
+        }
+
+        val merged = LinkedHashSet<String>()
+        val maxCatalogSize = titlesByCatalog.maxOfOrNull { it.size } ?: 0
+        for (position in 0 until maxCatalogSize) {
+            titlesByCatalog.forEach { names ->
+                names.getOrNull(position)?.let(merged::add)
+            }
+            if (merged.size >= MAX_HOT_SEARCHES) break
+        }
+        return merged.toList()
     }
 
     /** Alternates movie and series catalogs so both content kinds appear in the hot list. */
@@ -452,7 +530,7 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Calls the TVBox smart-box endpoint and extracts candidate keywords. */
-    private fun fetchSmartSuggestions(query: String): List<String> =
+    private suspend fun fetchSmartSuggestions(query: String): List<String> =
         withContext(kotlinx.coroutines.Dispatchers.IO) {
             val encoded = java.net.URLEncoder.encode(query, "UTF-8")
             val url = "$SMART_SUGGESTION_URL?format=json&page_num=0&page_size=50&key=$encoded"
