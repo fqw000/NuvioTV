@@ -33,6 +33,7 @@ import com.nuvio.tv.domain.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Named
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -61,6 +63,7 @@ class SearchViewModel @Inject constructor(
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val serverCatalog: ServerCatalog,
     private val okHttpClient: okhttp3.OkHttpClient,
+    @Named("io") private val ioDispatcher: CoroutineDispatcher,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -258,7 +261,7 @@ class SearchViewModel @Inject constructor(
      * an empty payload.
      */
     private suspend fun fetchHotSearchesFromApi(): List<String> =
-        withContext(kotlinx.coroutines.Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val channelIds = listOf("0", "1", "2") // 热搜 / 电影 / 电视剧
             val titlesByChannel = channelIds.map { channelId ->
                 val url = "$HOT_SEARCH_API_URL?ChannelID=$channelId&PageSize=50&PageNum=0&SceneID=2"
@@ -531,7 +534,7 @@ class SearchViewModel @Inject constructor(
 
     /** Calls the TVBox smart-box endpoint and extracts candidate keywords. */
     private suspend fun fetchSmartSuggestions(query: String): List<String> =
-        withContext(kotlinx.coroutines.Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val encoded = java.net.URLEncoder.encode(query, "UTF-8")
             val url = "$SMART_SUGGESTION_URL?format=json&page_num=0&page_size=50&key=$encoded"
             val request = okhttp3.Request.Builder()

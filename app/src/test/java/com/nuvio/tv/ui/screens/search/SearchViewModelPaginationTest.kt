@@ -67,6 +67,7 @@ class SearchViewModelPaginationTest {
         val viewModel = newViewModel(repository)
 
         viewModel.onEvent(SearchEvent.QueryChanged("wolf"))
+        viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
         assertEquals("wolf", viewModel.uiState.value.submittedQuery)
 
@@ -93,6 +94,7 @@ class SearchViewModelPaginationTest {
         val viewModel = newViewModel(repository)
 
         viewModel.onEvent(SearchEvent.QueryChanged("wolf"))
+        viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
 
         viewModel.onEvent(SearchEvent.LoadMoreCatalog(CATALOG_ID, ADDON_ID, "movie"))
@@ -103,6 +105,7 @@ class SearchViewModelPaginationTest {
 
         // A new search supersedes the run the page belongs to while it is genuinely in flight.
         viewModel.onEvent(SearchEvent.QueryChanged("alpha"))
+        viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
 
         assertEquals("alpha", viewModel.uiState.value.submittedQuery)
@@ -229,6 +232,7 @@ class SearchViewModelPaginationTest {
             posterOptions = mockk<PosterOptionsController>(relaxed = true),
             serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             okHttpClient = mockk<okhttp3.OkHttpClient>(relaxed = true),
+            ioDispatcher = mainDispatcher,
             context = mockk<Context>(relaxed = true)
         )
     }

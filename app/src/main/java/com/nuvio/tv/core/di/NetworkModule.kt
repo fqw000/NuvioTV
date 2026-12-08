@@ -53,6 +53,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
@@ -99,6 +101,11 @@ object NetworkModule {
     fun provideMoshi(): Moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
+
+    /** Dispatcher for blocking network I/O in view models; overridable in unit tests. */
+    @Provides
+    @Named("io")
+    fun provideIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
     /** Validating client for fixed first-party endpoints. Addon URLs use `addonPermissive`. */
     @Provides

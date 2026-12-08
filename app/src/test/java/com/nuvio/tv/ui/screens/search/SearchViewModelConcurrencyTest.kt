@@ -91,7 +91,7 @@ class SearchViewModelConcurrencyTest {
     }
 
     @Test
-    fun `moving from text input to live-search results remembers the query`() = runTest {
+    fun `submitting a search remembers the query`() = runTest {
         val addon = searchableAddon()
         val history = mockk<SearchHistoryDataStore>(relaxed = true)
         every { history.recentSearches } returns flowOf(emptyList())
@@ -102,8 +102,7 @@ class SearchViewModelConcurrencyTest {
         )
 
         viewModel.onEvent(SearchEvent.QueryChanged("Deep Cover"))
-        advanceUntilIdle()
-        viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
+        viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { history.saveRecentSearch("Deep Cover", 8) }
@@ -144,6 +143,7 @@ class SearchViewModelConcurrencyTest {
             posterOptions = mockk<PosterOptionsController>(relaxed = true),
             serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             okHttpClient = mockk<okhttp3.OkHttpClient>(relaxed = true),
+            ioDispatcher = mainDispatcher,
             context = mockk<Context>(relaxed = true)
         )
     }
