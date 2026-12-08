@@ -108,7 +108,7 @@ class SearchViewModel @Inject constructor(
     private var revealBatchAfterNextDiscoverFetch = false
     private var hideUnreleasedContent = false
 
-    private companion object {
+    internal companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
         const val DISCOVER_SHOW_MORE_BATCH = 50
         const val SUGGESTION_DEBOUNCE_MS = 150L
