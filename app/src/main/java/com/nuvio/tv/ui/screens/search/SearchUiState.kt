@@ -6,7 +6,7 @@ import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.domain.model.MetaPreview
 
-internal const val MIN_SEARCH_QUERY_LENGTH = 2
+internal const val MIN_SEARCH_QUERY_LENGTH = 1
 
 internal fun submittedSearchQuery(rawQuery: String): String =
     rawQuery.trim().takeIf { it.length >= MIN_SEARCH_QUERY_LENGTH }.orEmpty()

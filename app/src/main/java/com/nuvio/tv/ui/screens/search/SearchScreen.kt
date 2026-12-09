@@ -164,6 +164,9 @@ fun SearchScreen(
     val discoverButtonFocusRequester = remember { FocusRequester() }
     val keyboardFocusRequester = remember { FocusRequester() }
     var isSearchFieldFocused by remember { mutableStateOf(false) }
+    // True while the on-screen A-Z board (or any key inside it) has focus. Keeps the board visible
+    // when focus moves from the text field down into the board, instead of hiding it mid-move.
+    var isSearchKeyboardFocused by remember { mutableStateOf(false) }
     // Track the whole input row, including voice and Discover.
     var inputRowHasFocus by remember { mutableStateOf(false) }
     var isRecentSearchSectionFocused by remember { mutableStateOf(false) }
@@ -702,14 +705,16 @@ fun SearchScreen(
                 )
             }
 
-            if (uiState.submittedQuery.isBlank() || isSearchFieldFocused) {
+            if (uiState.submittedQuery.isBlank() || isSearchFieldFocused || isSearchKeyboardFocused) {
                 item(key = "search_keyboard") {
                     SearchKeyboard(
                         onKey = { key -> handleQueryChanged(uiState.query + key) },
                         onSearch = { submitCurrentQuery(uiState.query.trim()) },
                         onClear = { viewModel.onEvent(SearchEvent.ClearQuery) },
                         onDelete = { handleQueryChanged(uiState.query.dropLast(1)) },
-                        modifier = Modifier.padding(horizontal = 52.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 52.dp)
+                            .onFocusChanged { isSearchKeyboardFocused = it.hasFocus },
                         entryFocusRequester = keyboardFocusRequester
                     )
                 }
@@ -1085,7 +1090,7 @@ private fun RecentSearchesSection(
                 .fillMaxWidth()
                 .height(RECENT_SEARCH_GRID_HEIGHT),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxs)
         ) {
             items(recentSearches, key = { it }) { recentQuery ->
                 RecentSearchButton(
@@ -1126,7 +1131,7 @@ private fun RecentSearchesSection(
 }
 
 private const val RECENT_SEARCH_ROWS = 3
-private val RECENT_SEARCH_GRID_HEIGHT = 168.dp
+private val RECENT_SEARCH_GRID_HEIGHT = 132.dp
 private val RECENT_SEARCH_ITEM_WIDTH = 190.dp
 
 @Composable

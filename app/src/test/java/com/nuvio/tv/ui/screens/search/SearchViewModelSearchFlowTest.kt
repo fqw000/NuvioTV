@@ -97,10 +97,10 @@ class SearchViewModelSearchFlowTest {
     }
 
     @Test
-    fun `submitting a query shorter than the minimum shows no results`() = runTest {
+    fun `submitting an empty query shows no results`() = runTest {
         val viewModel = newViewModel()
 
-        viewModel.onEvent(SearchEvent.QueryChanged("w"))
+        viewModel.onEvent(SearchEvent.QueryChanged(""))
         viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
 
@@ -109,14 +109,14 @@ class SearchViewModelSearchFlowTest {
     }
 
     @Test
-    fun `dropping below the minimum length retires the committed search`() = runTest {
+    fun `dropping to empty retires the committed search`() = runTest {
         val viewModel = newViewModel()
         viewModel.onEvent(SearchEvent.QueryChanged("wolf"))
         viewModel.onEvent(SearchEvent.SubmitSearch)
         advanceUntilIdle()
         assertEquals("wolf", viewModel.uiState.value.submittedQuery)
 
-        viewModel.onEvent(SearchEvent.QueryChanged("w"))
+        viewModel.onEvent(SearchEvent.QueryChanged(""))
         advanceUntilIdle()
 
         assertEquals("", viewModel.uiState.value.submittedQuery)

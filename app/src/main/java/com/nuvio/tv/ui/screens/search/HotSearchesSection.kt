@@ -27,7 +27,7 @@ import com.nuvio.tv.ui.components.FocusMarqueeText
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 private const val HOT_SEARCH_ROWS = 3
-private val HOT_SEARCH_GRID_HEIGHT = 168.dp
+private val HOT_SEARCH_GRID_HEIGHT = 132.dp
 private val HOT_SEARCH_ITEM_WIDTH = 190.dp
 
 /**
@@ -58,7 +58,7 @@ fun HotSearchesSection(
                 .fillMaxWidth()
                 .height(HOT_SEARCH_GRID_HEIGHT),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxs)
         ) {
             items(hotSearches, key = { it }) { hotTitle ->
                 HotSearchButton(title = hotTitle, onClick = { onSearchSelected(hotTitle) })

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,12 +30,19 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.NuvioTheme
 
-private val KEY_ROWS = listOf(
-    "ABCDEFGHI",
-    "JKLMNOPQR",
-    "STUVWXYZ",
-    "0123456789"
+private val LETTER_ROWS = listOf(
+    "QWERTYUIOP",
+    "ASDFGHJKL",
+    "ZXCVBNM"
 )
+
+private val NUMBER_ROWS = listOf(
+    "123",
+    "456",
+    "7890"
+)
+
+private val NUMBER_PAD_WIDTH = 200.dp
 
 /**
  * TVBox-style always-visible on-screen keyboard: an action row (搜索 / 清空 / 删除)
@@ -79,17 +87,46 @@ fun SearchKeyboard(
             )
         }
 
-        KEY_ROWS.forEach { rowLetters ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
             ) {
-                rowLetters.forEach { character ->
-                    KeyboardKey(
-                        label = character.toString(),
-                        onClick = { onKey(character.toString()) },
-                        modifier = Modifier.weight(1f)
-                    )
+                LETTER_ROWS.forEach { rowLetters ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+                    ) {
+                        rowLetters.forEach { character ->
+                            KeyboardKey(
+                                label = character.toString(),
+                                onClick = { onKey(character.toString()) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.width(NUMBER_PAD_WIDTH),
+                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+            ) {
+                NUMBER_ROWS.forEach { rowDigits ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+                    ) {
+                        rowDigits.forEach { digit ->
+                            KeyboardKey(
+                                label = digit.toString(),
+                                onClick = { onKey(digit.toString()) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }
