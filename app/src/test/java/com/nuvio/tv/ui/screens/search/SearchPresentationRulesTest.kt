@@ -9,9 +9,21 @@ import org.junit.Test
 class SearchPresentationRulesTest {
 
     @Test
-    fun `one character remains in discover without becoming a submitted search`() {
-        assertEquals("", submittedSearchQuery("a"))
+    fun `empty query remains in discover without becoming a submitted search`() {
+        assertEquals("", submittedSearchQuery(""))
         assertTrue(
+            shouldShowDiscoverInSearch(
+                discoverLocation = DiscoverLocation.IN_SEARCH,
+                query = "",
+                submittedQuery = ""
+            )
+        )
+    }
+
+    @Test
+    fun `single character becomes a submitted search and leaves discover`() {
+        assertEquals("a", submittedSearchQuery("a"))
+        assertFalse(
             shouldShowDiscoverInSearch(
                 discoverLocation = DiscoverLocation.IN_SEARCH,
                 query = "a",
