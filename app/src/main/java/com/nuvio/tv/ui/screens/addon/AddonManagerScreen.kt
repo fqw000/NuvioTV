@@ -256,6 +256,7 @@ fun AddonManagerScreen(
     var pendingDeleteFocusRestore by remember { mutableStateOf<AddonDeleteFocusRestore?>(null) }
     var restoreManageFromPhoneFocus by remember { mutableStateOf(false) }
     var hasHandledInitialFocusState by remember { mutableStateOf(false) }
+    var toggledAddonUrl by remember { mutableStateOf<String?>(null) }
     val latestUiState by rememberUpdatedState(uiState)
     val latestIsEditing by rememberUpdatedState(isEditing)
     val latestPendingFocusRestore by rememberUpdatedState(pendingFocusRestore)
@@ -418,6 +419,19 @@ fun AddonManagerScreen(
             repeat(2) { withFrameNanos { } }
             runCatching { deleteDialogFocusRequester.requestFocus() }
         }
+    }
+
+    // Toggling an addon's enabled state recomposes the list and the toggle's focusable
+    // node can be briefly disposed; the list's focusRestorer would otherwise fall back to
+    // the URL field at the top of the page. Re-claim focus for the just-toggled addon once
+    // the installed list has settled on the new value.
+    LaunchedEffect(uiState.installedAddons) {
+        val url = toggledAddonUrl ?: return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        if (uiState.installedAddons.any { it.baseUrl == url }) {
+            runCatching { toggleFocusRequesterFor(url).requestFocus() }
+        }
+        toggledAddonUrl = null
     }
 
     LaunchedEffect(uiState.transientMessage) {
@@ -791,7 +805,10 @@ fun AddonManagerScreen(
                         pendingDeleteFocusRestore = null
                         addonUrlPendingDeletion = key
                     },
-                    onEnabledChange = { enabled -> viewModel.setAddonEnabled(key, enabled) },
+                    onEnabledChange = { enabled ->
+                        viewModel.setAddonEnabled(key, enabled)
+                        toggledAddonUrl = key
+                    },
                     isReadOnly = viewModel.isReadOnly,
                     showReorder = !isEssential,
                     toggleFocusRequester = toggleFocusRequester,
