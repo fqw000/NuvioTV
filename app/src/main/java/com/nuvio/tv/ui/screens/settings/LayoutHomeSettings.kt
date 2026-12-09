@@ -4,6 +4,7 @@ package com.nuvio.tv.ui.screens.settings
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,18 +33,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.DiscoverLocation
@@ -50,12 +61,14 @@ import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.ui.components.ClassicLayoutPreview
 import com.nuvio.tv.ui.components.GridLayoutPreview
 import com.nuvio.tv.ui.components.ModernLayoutPreview
+import com.nuvio.tv.ui.components.TvReorderList
+import com.nuvio.tv.ui.components.tvReorderDisabledFocusBorder
 
 @Composable
 internal fun LayoutHomeLayoutSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit,
-    onNavigateToCatalogOrder: () -> Unit
+    onMoveCatalogBy: (String, Int) -> Int?
 ) {
     val firstHomeLayoutFocusRequester = remember { FocusRequester() }
     Row(
@@ -152,26 +165,189 @@ internal fun LayoutHomeLayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = NuvioTheme.colors.TextTertiary
         )
-        SettingsActionRow(
-            title = stringResource(R.string.catalog_order_title),
-            subtitle = stringResource(R.string.catalog_order_subtitle),
-            onClick = onNavigateToCatalogOrder,
-            leadingIcon = Icons.Default.Reorder
-        )
-        val orderedCatalogs = remember(uiState.availableCatalogs, uiState.homeCatalogOrderKeys) {
+        val effectiveOrderKeys = uiState.draftHomeCatalogOrderKeys ?: uiState.homeCatalogOrderKeys
+        val orderedCatalogs = remember(uiState.availableCatalogs, effectiveOrderKeys) {
             val byKey = uiState.availableCatalogs.associateBy { it.key }
-            val orderSet = uiState.homeCatalogOrderKeys.toSet()
-            val ordered = uiState.homeCatalogOrderKeys.mapNotNull { byKey[it] }
+            val orderSet = effectiveOrderKeys.toSet()
+            val ordered = effectiveOrderKeys.mapNotNull { byKey[it] }
             ordered + uiState.availableCatalogs.filterNot { it.key in orderSet }
         }
-        orderedCatalogs.forEach { catalog ->
-            SettingsToggleRow(
+        val movingCatalogKey = uiState.movingCatalogKey
+        TvReorderList(
+            items = orderedCatalogs,
+            key = { it.key },
+            canMove = { movingCatalogKey == null },
+            movingKey = movingCatalogKey,
+            onStartMove = { key -> onEvent(LayoutSettingsEvent.StartMoveCatalog(key)) },
+            onMoveBy = { key, direction -> onMoveCatalogBy(key, direction) },
+            onConfirmMove = { onEvent(LayoutSettingsEvent.ConfirmMoveCatalog) },
+            onCancelMove = { onEvent(LayoutSettingsEvent.CancelMoveCatalog) },
+            modifier = Modifier.fillMaxWidth(),
+            rowSpacing = NuvioTheme.spacing.sm,
+            contentPadding = PaddingValues(bottom = NuvioTheme.spacing.xs),
+        ) { catalog, isMoving, onStartMove, onConfirmMove ->
+            CatalogReorderToggleRow(
                 title = catalog.name,
                 subtitle = catalog.addonName,
                 checked = catalog.key !in uiState.disabledHomeCatalogKeys,
-                onToggle = { onEvent(LayoutSettingsEvent.ToggleHomeCatalog(catalog.key)) }
+                isMoving = isMoving,
+                canMove = movingCatalogKey == null && orderedCatalogs.size > 1,
+                onToggle = { onEvent(LayoutSettingsEvent.ToggleHomeCatalog(catalog.key)) },
+                onStartMove = onStartMove,
+                onConfirmMove = onConfirmMove,
             )
         }
+    }
+}
+
+@Composable
+private fun CatalogReorderToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    isMoving: Boolean,
+    canMove: Boolean,
+    onToggle: () -> Unit,
+    onStartMove: () -> Unit,
+    onConfirmMove: () -> Unit,
+) {
+    val cardColor = if (isMoving) {
+        NuvioTheme.colors.FocusBackground
+    } else {
+        NuvioTheme.colors.BackgroundCard
+    }
+    val cardBorder = if (isMoving) {
+        BorderStroke(NuvioTheme.spacing.xxs, NuvioTheme.colors.FocusRing)
+    } else {
+        null
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 62.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = cardBorder,
+        shape = CardDefaults.shape(settingsRowShape()),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NuvioTheme.colors.TextSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val toggleLabel = stringResource(
+                    if (checked) R.string.catalog_order_disable else R.string.catalog_order_enable
+                )
+                Surface(
+                    onClick = { if (!isMoving) onToggle() },
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        contentDescription = toggleLabel
+                        toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                    },
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = NuvioTheme.colors.FocusBackground
+                    ),
+                    border = ClickableSurfaceDefaults.border(
+                        focusedBorder = Border(
+                            border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                            shape = RoundedCornerShape(NuvioTheme.radii.md)
+                        )
+                    ),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SettingsTogglePill(checked = checked, enabled = true)
+                    }
+                }
+                CatalogReorderButton(
+                    isMoving = isMoving,
+                    canMove = canMove,
+                    onStartMove = onStartMove,
+                    onConfirmMove = onConfirmMove,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogReorderButton(
+    isMoving: Boolean,
+    canMove: Boolean,
+    onStartMove: () -> Unit,
+    onConfirmMove: () -> Unit,
+) {
+    Button(
+        onClick = if (isMoving) onConfirmMove else onStartMove,
+        enabled = isMoving || canMove,
+        modifier = Modifier.semantics { role = Role.Button },
+        colors = ButtonDefaults.colors(
+            containerColor = if (isMoving) {
+                NuvioTheme.colors.Secondary
+            } else {
+                NuvioTheme.colors.BackgroundCard
+            },
+            contentColor = if (isMoving) {
+                NuvioTheme.colors.OnSecondary
+            } else {
+                NuvioTheme.colors.TextSecondary
+            },
+            focusedContainerColor = if (isMoving) {
+                NuvioTheme.colors.SecondaryVariant
+            } else {
+                NuvioTheme.colors.FocusBackground
+            },
+            focusedContentColor = if (isMoving) {
+                NuvioTheme.colors.OnSecondary
+            } else {
+                NuvioTheme.colors.Primary
+            },
+        ),
+        border = ButtonDefaults.border(
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            ),
+            focusedDisabledBorder = tvReorderDisabledFocusBorder(RoundedCornerShape(NuvioTheme.radii.md))
+        ),
+        shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+    ) {
+        Icon(
+            imageVector = Icons.Default.Reorder,
+            contentDescription = stringResource(R.string.cd_reorder)
+        )
     }
 }
 

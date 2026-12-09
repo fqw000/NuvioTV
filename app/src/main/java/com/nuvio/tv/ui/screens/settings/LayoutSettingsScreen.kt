@@ -36,8 +36,7 @@ import com.nuvio.tv.ui.screens.addon.QrCodeOverlay
 @Composable
 fun LayoutSettingsScreen(
     viewModel: LayoutSettingsViewModel = hiltViewModel(),
-    onBackPress: () -> Unit,
-    onNavigateToCatalogOrder: () -> Unit = {}
+    onBackPress: () -> Unit
 ) {
     BackHandler { onBackPress() }
 
@@ -45,10 +44,7 @@ fun LayoutSettingsScreen(
         title = stringResource(R.string.layout_title),
         subtitle = stringResource(R.string.layout_subtitle)
     ) {
-        LayoutSettingsContent(
-            viewModel = viewModel,
-            onNavigateToCatalogOrder = onNavigateToCatalogOrder
-        )
+        LayoutSettingsContent(viewModel = viewModel)
     }
 }
 
@@ -56,8 +52,7 @@ fun LayoutSettingsScreen(
 fun LayoutSettingsContent(
     viewModel: LayoutSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null,
-    essentialMode: Boolean = false,
-    onNavigateToCatalogOrder: () -> Unit = {}
+    essentialMode: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamBadgeUiState by viewModel.streamBadgeUiState.collectAsStateWithLifecycle()
@@ -126,8 +121,7 @@ fun LayoutSettingsContent(
                                     streamBadgeUiState = streamBadgeUiState,
                                     viewModel = viewModel,
                                     customPosterQrFocusRequester = customPosterQrFocusRequester,
-                                    streamBadgeQrFocusRequester = streamBadgeQrFocusRequester,
-                                    onNavigateToCatalogOrder = onNavigateToCatalogOrder
+                                    streamBadgeQrFocusRequester = streamBadgeQrFocusRequester
                                 )
                             }
                         }
@@ -174,12 +168,15 @@ private fun LayoutSectionContent(
     streamBadgeUiState: StreamBadgeSettingsUiState,
     viewModel: LayoutSettingsViewModel,
     customPosterQrFocusRequester: FocusRequester,
-    streamBadgeQrFocusRequester: FocusRequester,
-    onNavigateToCatalogOrder: () -> Unit
+    streamBadgeQrFocusRequester: FocusRequester
 ) {
     val onEvent: (LayoutSettingsEvent) -> Unit = viewModel::onEvent
     when (section) {
-        LayoutSection.HOME_LAYOUT -> LayoutHomeLayoutSection(uiState, onEvent, onNavigateToCatalogOrder)
+        LayoutSection.HOME_LAYOUT -> LayoutHomeLayoutSection(
+            uiState = uiState,
+            onEvent = onEvent,
+            onMoveCatalogBy = viewModel::moveCatalogDuringDrag
+        )
         LayoutSection.HOME_CONTENT -> LayoutHomeContentSection(uiState, onEvent)
         LayoutSection.SIDEBAR -> LayoutSidebarSection(uiState, onEvent)
         LayoutSection.CONTINUE_WATCHING -> LayoutContinueWatchingSection(uiState, onEvent)

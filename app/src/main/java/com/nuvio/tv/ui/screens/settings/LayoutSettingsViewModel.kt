@@ -49,6 +49,8 @@ data class LayoutSettingsUiState(
     val heroCatalogKeys: List<String> = emptyList(),
     val disabledHomeCatalogKeys: Set<String> = emptySet(),
     val homeCatalogOrderKeys: List<String> = emptyList(),
+    val movingCatalogKey: String? = null,
+    val draftHomeCatalogOrderKeys: List<String>? = null,
     val sidebarCollapsedByDefault: Boolean = false,
     val modernSidebarEnabled: Boolean = false,
     val modernSidebarBlurEnabled: Boolean = false,
@@ -114,6 +116,9 @@ sealed class LayoutSettingsEvent {
     data class SelectLayout(val layout: HomeLayout) : LayoutSettingsEvent()
     data class ToggleHeroCatalog(val catalogKey: String) : LayoutSettingsEvent()
     data class ToggleHomeCatalog(val catalogKey: String) : LayoutSettingsEvent()
+    data class StartMoveCatalog(val catalogKey: String) : LayoutSettingsEvent()
+    data object ConfirmMoveCatalog : LayoutSettingsEvent()
+    data object CancelMoveCatalog : LayoutSettingsEvent()
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarBlurEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -196,6 +201,7 @@ class LayoutSettingsViewModel @Inject constructor(
     val uiState: StateFlow<LayoutSettingsUiState> = _uiState.asStateFlow()
     private var streamBadgeServer: StreamBadgeConfigServer? = null
     private val logoBytes: ByteArray? by lazy { context.readAppLogoBytes() }
+    private var pendingSavedOrderKeys: List<String>? = null
 
     private val _streamBadgeUiState = MutableStateFlow(StreamBadgeSettingsUiState())
     val streamBadgeUiState: StateFlow<StreamBadgeSettingsUiState> = _streamBadgeUiState.asStateFlow()
@@ -237,7 +243,20 @@ class LayoutSettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             layoutPreferenceDataStore.homeCatalogOrderKeys.distinctUntilChanged().collectLatest { keys ->
-                updateUiStateIfChanged { it.copy(homeCatalogOrderKeys = keys) }
+                val pending = pendingSavedOrderKeys
+                if (pending != null && keys == pending) {
+                    pendingSavedOrderKeys = null
+                }
+                updateUiStateIfChanged { state ->
+                    state.copy(
+                        homeCatalogOrderKeys = keys,
+                        draftHomeCatalogOrderKeys = if (pendingSavedOrderKeys == null) {
+                            null
+                        } else {
+                            state.draftHomeCatalogOrderKeys
+                        }
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -503,6 +522,9 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SelectLayout -> selectLayout(event.layout)
             is LayoutSettingsEvent.ToggleHeroCatalog -> toggleHeroCatalog(event.catalogKey)
             is LayoutSettingsEvent.ToggleHomeCatalog -> toggleHomeCatalog(event.catalogKey)
+            is LayoutSettingsEvent.StartMoveCatalog -> startMoveCatalog(event.catalogKey)
+            is LayoutSettingsEvent.ConfirmMoveCatalog -> confirmMoveCatalog()
+            is LayoutSettingsEvent.CancelMoveCatalog -> cancelMoveCatalog()
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
             is LayoutSettingsEvent.SetModernSidebarEnabled -> setModernSidebarEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernSidebarBlurEnabled -> setModernSidebarBlurEnabled(event.enabled)
@@ -660,6 +682,62 @@ class LayoutSettingsViewModel @Inject constructor(
                 disabled.add(catalogKey)
             }
             layoutPreferenceDataStore.setDisabledHomeCatalogKeys(disabled.toList())
+        }
+    }
+
+    private fun effectiveHomeCatalogOrderKeys(): List<String> {
+        val available = _uiState.value.availableCatalogs.map { it.key }
+        val saved = _uiState.value.homeCatalogOrderKeys
+        return saved.filter { it in available } + available.filterNot { it in saved }
+    }
+
+    private fun startMoveCatalog(catalogKey: String) {
+        if (_uiState.value.movingCatalogKey != null) return
+        if (pendingSavedOrderKeys != null) return
+        val order = effectiveHomeCatalogOrderKeys()
+        if (order.size <= 1 || catalogKey !in order) return
+        _uiState.update {
+            it.copy(
+                movingCatalogKey = catalogKey,
+                draftHomeCatalogOrderKeys = order
+            )
+        }
+    }
+
+    fun moveCatalogDuringDrag(catalogKey: String, direction: Int): Int? {
+        val draft = _uiState.value.draftHomeCatalogOrderKeys ?: return null
+        val index = draft.indexOf(catalogKey)
+        val target = index + direction
+        if (index < 0 || target !in draft.indices) return null
+        val reordered = draft.toMutableList().apply {
+            val item = removeAt(index)
+            add(target, item)
+        }
+        _uiState.update { it.copy(draftHomeCatalogOrderKeys = reordered) }
+        return target
+    }
+
+    private fun confirmMoveCatalog() {
+        val draft = _uiState.value.draftHomeCatalogOrderKeys ?: return
+        if (_uiState.value.movingCatalogKey == null) return
+        val baseline = effectiveHomeCatalogOrderKeys()
+        if (draft == baseline) {
+            _uiState.update {
+                it.copy(movingCatalogKey = null, draftHomeCatalogOrderKeys = null)
+            }
+            return
+        }
+        pendingSavedOrderKeys = draft
+        _uiState.update { it.copy(movingCatalogKey = null) }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setHomeCatalogOrderKeys(draft)
+        }
+    }
+
+    private fun cancelMoveCatalog() {
+        if (_uiState.value.movingCatalogKey == null) return
+        _uiState.update {
+            it.copy(movingCatalogKey = null, draftHomeCatalogOrderKeys = null)
         }
     }
 

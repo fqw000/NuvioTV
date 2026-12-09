@@ -1347,8 +1347,7 @@ private fun PlaybackNavHost(
                 onNavigateToLicensesAttributions = {
                     navController.navigate(Screen.LicensesAttributions.route)
                 },
-                onNavigateToWatchParty = { navController.navigate(Screen.WatchParty.createRoute()) },
-                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) }
+                onNavigateToWatchParty = { navController.navigate(Screen.WatchParty.createRoute()) }
             )
         }
 
@@ -1509,8 +1508,7 @@ private fun PlaybackNavHost(
 
         composable(Screen.LayoutSettings.route) {
             LayoutSettingsScreen(
-                onBackPress = { navController.popBackStack() },
-                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) }
+                onBackPress = { navController.popBackStack() }
             )
         }
 

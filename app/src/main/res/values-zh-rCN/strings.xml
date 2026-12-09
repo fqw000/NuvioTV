@@ -2437,6 +2437,7 @@
     <string name="cd_move_down">下移</string>
     <string name="cd_edit">编辑</string>
     <string name="cd_delete">删除</string>
+    <string name="cd_reorder">重新排序</string>
     <string name="cd_qr_code">QR 码</string>
     <string name="cd_add">添加</string>
     <string name="cd_refresh">刷新</string>
