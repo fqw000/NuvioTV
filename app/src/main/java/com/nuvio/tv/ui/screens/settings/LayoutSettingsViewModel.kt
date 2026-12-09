@@ -114,7 +114,6 @@ sealed class LayoutSettingsEvent {
     data class SelectLayout(val layout: HomeLayout) : LayoutSettingsEvent()
     data class ToggleHeroCatalog(val catalogKey: String) : LayoutSettingsEvent()
     data class ToggleHomeCatalog(val catalogKey: String) : LayoutSettingsEvent()
-    data class MoveHomeCatalog(val catalogKey: String, val direction: Int) : LayoutSettingsEvent()
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarBlurEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -504,7 +503,6 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SelectLayout -> selectLayout(event.layout)
             is LayoutSettingsEvent.ToggleHeroCatalog -> toggleHeroCatalog(event.catalogKey)
             is LayoutSettingsEvent.ToggleHomeCatalog -> toggleHomeCatalog(event.catalogKey)
-            is LayoutSettingsEvent.MoveHomeCatalog -> moveHomeCatalog(event.catalogKey, event.direction)
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
             is LayoutSettingsEvent.SetModernSidebarEnabled -> setModernSidebarEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernSidebarBlurEnabled -> setModernSidebarBlurEnabled(event.enabled)
@@ -662,22 +660,6 @@ class LayoutSettingsViewModel @Inject constructor(
                 disabled.add(catalogKey)
             }
             layoutPreferenceDataStore.setDisabledHomeCatalogKeys(disabled.toList())
-        }
-    }
-
-    private fun moveHomeCatalog(catalogKey: String, direction: Int) {
-        viewModelScope.launch {
-            val available = _uiState.value.availableCatalogs.map { it.key }
-            val saved = _uiState.value.homeCatalogOrderKeys
-            // Saved order first, then any catalogs not yet explicitly ordered.
-            val ordered = saved.filter { it in available } + available.filterNot { it in saved }
-            val index = ordered.indexOf(catalogKey)
-            val target = index + direction
-            if (index < 0 || target < 0 || target >= ordered.size) return@launch
-            val reordered = ordered.toMutableList()
-            reordered[index] = reordered[target]
-            reordered[target] = catalogKey
-            layoutPreferenceDataStore.setHomeCatalogOrderKeys(reordered)
         }
     }
 

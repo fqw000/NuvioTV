@@ -963,8 +963,6 @@
     <string name="layout_hero_catalogs_sub">选择一个或多个目录作为焦点区块内容。</string>
     <string name="layout_home_catalogs">目录</string>
     <string name="layout_home_catalogs_sub">关闭目录后，该目录将不再出现在首页。</string>
-    <string name="layout_catalog_move_up">上移</string>
-    <string name="layout_catalog_move_down">下移</string>
     <string name="layout_section_content">首页内容</string>
     <string name="layout_section_content_desc">控制首页和搜索显示的内容。</string>
     <string name="layout_collapse_sidebar">折叠侧边栏</string>

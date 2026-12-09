@@ -4,9 +4,6 @@ package com.nuvio.tv.ui.screens.settings
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -59,7 +54,8 @@ import com.nuvio.tv.ui.components.ModernLayoutPreview
 @Composable
 internal fun LayoutHomeLayoutSection(
     uiState: LayoutSettingsUiState,
-    onEvent: (LayoutSettingsEvent) -> Unit
+    onEvent: (LayoutSettingsEvent) -> Unit,
+    onNavigateToCatalogOrder: () -> Unit
 ) {
     val firstHomeLayoutFocusRequester = remember { FocusRequester() }
     Row(
@@ -156,94 +152,26 @@ internal fun LayoutHomeLayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = NuvioTheme.colors.TextTertiary
         )
+        SettingsActionRow(
+            title = stringResource(R.string.catalog_order_title),
+            subtitle = stringResource(R.string.catalog_order_subtitle),
+            onClick = onNavigateToCatalogOrder,
+            leadingIcon = Icons.Default.Reorder
+        )
         val orderedCatalogs = remember(uiState.availableCatalogs, uiState.homeCatalogOrderKeys) {
             val byKey = uiState.availableCatalogs.associateBy { it.key }
             val orderSet = uiState.homeCatalogOrderKeys.toSet()
             val ordered = uiState.homeCatalogOrderKeys.mapNotNull { byKey[it] }
             ordered + uiState.availableCatalogs.filterNot { it.key in orderSet }
         }
-        orderedCatalogs.forEachIndexed { index, catalog ->
-            CatalogReorderToggleRow(
+        orderedCatalogs.forEach { catalog ->
+            SettingsToggleRow(
                 title = catalog.name,
                 subtitle = catalog.addonName,
                 checked = catalog.key !in uiState.disabledHomeCatalogKeys,
-                canMoveUp = index > 0,
-                canMoveDown = index < orderedCatalogs.lastIndex,
-                onToggle = { onEvent(LayoutSettingsEvent.ToggleHomeCatalog(catalog.key)) },
-                onMoveUp = { onEvent(LayoutSettingsEvent.MoveHomeCatalog(catalog.key, -1)) },
-                onMoveDown = { onEvent(LayoutSettingsEvent.MoveHomeCatalog(catalog.key, 1)) }
+                onToggle = { onEvent(LayoutSettingsEvent.ToggleHomeCatalog(catalog.key)) }
             )
         }
-    }
-}
-
-@Composable
-private fun CatalogReorderToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onToggle: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-    ) {
-        CatalogMoveButton(
-            icon = Icons.Default.KeyboardArrowUp,
-            contentDescription = stringResource(R.string.layout_catalog_move_up),
-            enabled = canMoveUp,
-            onClick = onMoveUp
-        )
-        CatalogMoveButton(
-            icon = Icons.Default.KeyboardArrowDown,
-            contentDescription = stringResource(R.string.layout_catalog_move_down),
-            enabled = canMoveDown,
-            onClick = onMoveDown
-        )
-        SettingsToggleRow(
-            title = title,
-            subtitle = subtitle,
-            checked = checked,
-            onToggle = onToggle,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun CatalogMoveButton(
-    icon: ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier = Modifier
-            .size(NuvioTheme.spacing.huge)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .border(
-                width = if (focused) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
-                color = if (focused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
-            )
-            .background(
-                color = NuvioTheme.colors.BackgroundCard,
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextTertiary
-        )
     }
 }
 
