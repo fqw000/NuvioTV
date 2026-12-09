@@ -94,14 +94,24 @@ internal fun PlaybackStreamSelectionSection(
             StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
             StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
             StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
+            StreamAutoPlayMode.SMART_MATCH -> stringResource(R.string.autoplay_mode_smart)
         },
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
 
-    if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH ||
+        settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH
+    ) {
+        // The same pattern is a hard filter in REGEX_MATCH and a soft preference in SMART_MATCH.
+        val isSmartHint = settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH
         SettingsActionRow(
             title = stringResource(R.string.autoplay_regex_title),
-            subtitle = settings.streamAutoPlayRegex.ifBlank { stringResource(R.string.autoplay_regex_placeholder) },
+            subtitle = settings.streamAutoPlayRegex.ifBlank {
+                stringResource(
+                    if (isSmartHint) R.string.autoplay_regex_smart_hint
+                    else R.string.autoplay_regex_placeholder
+                )
+            },
             onClick = { onOpenDialog(PlaybackDialog.STREAM_REGEX) }
         )
     }
@@ -493,7 +503,8 @@ private fun StreamAutoPlayModeDialog(
     val options = listOf(
         SettingsPickerOption(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
         SettingsPickerOption(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
+        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc)),
+        SettingsPickerOption(StreamAutoPlayMode.SMART_MATCH, stringResource(R.string.autoplay_mode_smart), stringResource(R.string.autoplay_mode_smart_desc))
     )
 
     SettingsSingleChoiceDialog(
@@ -503,7 +514,7 @@ private fun StreamAutoPlayModeDialog(
         onOptionSelected = onModeSelected,
         onDismiss = onDismiss,
         width = 460.dp,
-        maxHeight = 320.dp
+        maxHeight = 400.dp
     )
 }
 

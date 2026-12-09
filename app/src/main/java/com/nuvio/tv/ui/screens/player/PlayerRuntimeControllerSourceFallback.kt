@@ -4,7 +4,11 @@ import android.util.Log
 import com.nuvio.tv.R
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartDeviceProfile
+import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
 import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -111,7 +115,9 @@ internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMess
                 installedAddonNames = installedAddonNames,
                 triedKeys = sourceFallbackTriedKeys,
                 failedAddonName = failedAddonName,
-                failedInfoHash = failedInfoHash
+                failedInfoHash = failedInfoHash,
+                device = SmartDeviceProfileReader.read(context),
+                preferredLanguages = SmartAutoPlaySelector.preferredLanguages(settings),
             )
             if (next == null) {
                 val searchDone = !sources.isLoadingSourceStreams &&
@@ -165,12 +171,29 @@ internal fun nextSourceFallbackCandidate(
     installedAddonNames: Set<String>,
     triedKeys: Set<String>,
     failedAddonName: String?,
-    failedInfoHash: String?
+    failedInfoHash: String?,
+    device: SmartDeviceProfile? = null,
+    preferredLanguages: List<String> = emptyList(),
 ): Stream? {
     val untried = streams.filterNot { stream ->
         stream.sourceFallbackKey() in triedKeys ||
             (failedInfoHash != null && stream.addonName == failedAddonName &&
                 stream.getEffectiveInfoHash().equals(failedInfoHash, ignoreCase = true))
+    }
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH && device != null) {
+        SmartAutoPlaySelector.selectBest(
+            streams = StreamAutoPlaySelector.scopedStreams(
+                streams = untried,
+                source = settings.streamAutoPlaySource,
+                installedAddonNames = installedAddonNames,
+                selectedAddons = settings.streamAutoPlaySelectedAddons,
+                selectedPlugins = settings.streamAutoPlaySelectedPlugins,
+            ),
+            device = device,
+            isEpisode = false,
+            preferredLanguages = preferredLanguages,
+            preferredRegex = settings.streamAutoPlayRegex,
+        )?.let { return it }
     }
     return StreamAutoPlaySelector.selectAutoPlayStream(
         streams = untried,

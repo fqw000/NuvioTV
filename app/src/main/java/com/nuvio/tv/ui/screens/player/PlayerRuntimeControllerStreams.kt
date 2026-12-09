@@ -7,6 +7,8 @@ import androidx.media3.common.util.UnstableApi
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
@@ -1498,6 +1500,21 @@ private suspend fun PlayerRuntimeController.selectEpisodeAutoPlayStream(
     streams: List<Stream>
 ): Stream? {
     val installedAddonNames = streamAddonsFor(video.id).map { it.displayName }.toSet()
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH) {
+        SmartAutoPlaySelector.selectBest(
+            streams = StreamAutoPlaySelector.scopedStreams(
+                streams = streams,
+                source = settings.streamAutoPlaySource,
+                installedAddonNames = installedAddonNames,
+                selectedAddons = settings.streamAutoPlaySelectedAddons,
+                selectedPlugins = settings.streamAutoPlaySelectedPlugins,
+            ),
+            device = SmartDeviceProfileReader.read(context),
+            isEpisode = true,
+            preferredLanguages = SmartAutoPlaySelector.preferredLanguages(settings),
+            preferredRegex = settings.streamAutoPlayRegex,
+        )?.let { return it }
+    }
     return StreamAutoPlaySelector.selectAutoPlayStream(
         streams = streams,
         mode = settings.streamAutoPlayMode,
@@ -2182,6 +2199,24 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     preferredServerNames
                 )
                 val allStreams = orderedStreams.flatMap { it.streams }
+                if (playerSettings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH) {
+                    SmartAutoPlaySelector.selectBest(
+                        streams = StreamAutoPlaySelector.scopedStreams(
+                            streams = allStreams,
+                            source = effectiveSource,
+                            installedAddonNames = installedAddonOrder.toSet(),
+                            selectedAddons = effectiveSelectedAddons,
+                            selectedPlugins = effectiveSelectedPlugins,
+                        ),
+                        device = SmartDeviceProfileReader.read(context),
+                        isEpisode = true,
+                        preferredLanguages = SmartAutoPlaySelector.preferredLanguages(playerSettings),
+                        preferredBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) {
+                            currentStreamBingeGroup
+                        } else null,
+                        preferredRegex = playerSettings.streamAutoPlayRegex,
+                    )?.let { return it }
+                }
                 return StreamAutoPlaySelector.selectAutoPlayStream(
                     streams = allStreams,
                     mode = effectiveMode,
@@ -2465,7 +2500,9 @@ private suspend fun PlayerRuntimeController.resolveNextEpisodeStream(
                 installedAddonNames = installedAddonNames,
                 triedKeys = triedKeys,
                 failedAddonName = failed.addonName,
-                failedInfoHash = failed.getEffectiveInfoHash()
+                failedInfoHash = failed.getEffectiveInfoHash(),
+                device = SmartDeviceProfileReader.read(context),
+                preferredLanguages = SmartAutoPlaySelector.preferredLanguages(settings),
             )?.also { next ->
                 Log.i(
                     PlayerRuntimeController.TAG,

@@ -17,6 +17,8 @@ import com.nuvio.tv.core.torrent.TorrentService
 import com.nuvio.tv.core.torrent.TorrentState
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
+import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
 import com.nuvio.tv.core.tracking.TrackingMediaKind
 import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingScrobbleCoordinator
@@ -699,9 +701,7 @@ class StreamScreenViewModel @Inject constructor(
                 // chance to return higher-quality streams before the selector
                 // picks from whatever is available.
                 val shouldAutoSelect = !autoPlayHandledForSession && !resolvedAutoPlayTarget && isAllLoaded
-                val selectedAutoPlayStream = if (earlyBingeGroupMatch != null) {
-                    earlyBingeGroupMatch
-                } else if (!shouldAutoSelect) {
+                val legacySelection = if (!shouldAutoSelect) {
                     null
                 } else {
                     StreamAutoPlaySelector.selectAutoPlayStream(
@@ -716,6 +716,27 @@ class StreamScreenViewModel @Inject constructor(
                         preferBingeGroupInSelection = persistedBingeGroup != null
                     )
                 }
+                val smartSelection = if (!shouldAutoSelect ||
+                    playerSettings.streamAutoPlayMode != StreamAutoPlayMode.SMART_MATCH
+                ) {
+                    null
+                } else {
+                    SmartAutoPlaySelector.selectBest(
+                        streams = StreamAutoPlaySelector.scopedStreams(
+                            streams = allStreams,
+                            source = playerSettings.streamAutoPlaySource,
+                            installedAddonNames = installedAddonOrder.toSet(),
+                            selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
+                            selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+                        ),
+                        device = SmartDeviceProfileReader.read(context),
+                        isEpisode = season != null && episode != null,
+                        preferredLanguages = SmartAutoPlaySelector.preferredLanguages(playerSettings),
+                        preferredBingeGroup = persistedBingeGroup,
+                        preferredRegex = playerSettings.streamAutoPlayRegex,
+                    )
+                }
+                val selectedAutoPlayStream = earlyBingeGroupMatch ?: smartSelection ?: legacySelection
                 if (selectedAutoPlayStream != null) {
                     resolvedAutoPlayTarget = true
                 }
@@ -1648,7 +1669,9 @@ class StreamScreenViewModel @Inject constructor(
                     installedAddonNames = autoPlayInstalledAddonNames,
                     triedKeys = triedKeys,
                     failedAddonName = failed.addonName,
-                    failedInfoHash = failed.getEffectiveInfoHash()
+                    failedInfoHash = failed.getEffectiveInfoHash(),
+                    device = SmartDeviceProfileReader.read(context),
+                    preferredLanguages = SmartAutoPlaySelector.preferredLanguages(settings),
                 )?.also { next ->
                     Log.i(
                         TAG,
