@@ -31,11 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -217,16 +219,22 @@ private fun CatalogReorderToggleRow(
         NuvioTheme.colors.BackgroundCard
     }
     val cardBorder = if (isMoving) {
-        BorderStroke(NuvioTheme.spacing.xxs, NuvioTheme.colors.FocusRing)
+        val movingBorder = Border(
+            border = BorderStroke(NuvioTheme.spacing.xxs, NuvioTheme.colors.FocusRing),
+            shape = settingsRowShape(),
+        )
+        CardDefaults.border(border = movingBorder, focusedBorder = movingBorder)
     } else {
-        null
+        CardDefaults.border(border = Border.None, focusedBorder = Border.None)
     }
 
     Card(
+        onClick = {},
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+            .heightIn(min = 62.dp)
+            .focusProperties { canFocus = false },
+        colors = CardDefaults.colors(containerColor = cardColor),
         border = cardBorder,
         shape = CardDefaults.shape(settingsRowShape()),
     ) {
