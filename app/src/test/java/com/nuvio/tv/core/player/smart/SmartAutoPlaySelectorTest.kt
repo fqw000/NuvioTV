@@ -21,6 +21,7 @@ class SmartAutoPlaySelectorTest {
         bingeGroup: String? = null,
         externalUrl: String? = null,
         cacheState: StreamDebridCacheState? = null,
+        addonName: String = "addon",
     ) = Stream(
         name = name,
         title = null,
@@ -37,7 +38,7 @@ class SmartAutoPlaySelectorTest {
             proxyHeaders = null,
             videoSize = sizeBytes,
         ),
-        addonName = "addon",
+        addonName = addonName,
         addonLogo = null,
         debridCacheStatus = cacheState?.let {
             StreamDebridCacheStatus("rd", "Real-Debrid", it)
@@ -157,6 +158,78 @@ class SmartAutoPlaySelectorTest {
         assertTrue(fallback.streamAutoPlayFallbackActive)
         assertFalse(
             fallback.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL).streamAutoPlayFallbackActive
+        )
+    }
+
+    @Test
+    fun chineseLabelsAreRecognised() {
+        val info = SmartStreamQuality.read(
+            stream(name = "Movie.2024.官方.主线路.HD", url = null, infoHash = "a".repeat(40))
+        )
+        assertTrue(info.isOfficial)
+        assertTrue(info.isPrimaryLine)
+        assertTrue(info.isHdLabel)
+    }
+
+    @Test
+    fun chineseQualityLabelsNormaliseToFacts() {
+        val info = SmartStreamQuality.read(
+            stream(name = "Movie.2024.蓝光原盘.2160p.HEVC.杜比视界", url = null, infoHash = "b".repeat(40))
+        )
+        assertEquals(SmartSource.REMUX, info.source)
+        assertEquals(2160, info.resolutionLines)
+        assertEquals(SmartCodec.HEVC, info.codec)
+        assertEquals(SmartHdr.DOLBY_VISION, info.hdr)
+        assertFalse(info.isHdLabel) // explicit resolution wins over the HD hint
+    }
+
+    @Test
+    fun addonNameLabelIsRecognised() {
+        val info = SmartStreamQuality.read(
+            stream(name = "Movie.2024.1080p.WEB-DL.x264", url = null, infoHash = "c".repeat(40), addonName = "官方源")
+        )
+        assertTrue(info.isOfficial)
+    }
+
+    @Test
+    fun regexPreferenceFlipsCloseDecisionWithoutExcluding() {
+        val webdl = stream(name = "Movie.2024.1080p.WEB-DL.x264")
+        val webrip = stream(name = "Movie.2024.720p.WEBRip.x264")
+        // Without a preference, the higher-resolution WEB-DL wins.
+        assertEquals(
+            webdl.name,
+            SmartAutoPlaySelector.selectBest(
+                streams = listOf(webrip, webdl),
+                device = device,
+                isEpisode = false,
+                preferredLanguages = emptyList(),
+            )?.name,
+        )
+        // With a regex preference favouring the smaller WEBRip, it wins but the
+        // WEB-DL is still a candidate (soft bonus, not a filter).
+        assertEquals(
+            webrip.name,
+            SmartAutoPlaySelector.selectBest(
+                streams = listOf(webdl, webrip),
+                device = device,
+                isEpisode = false,
+                preferredLanguages = emptyList(),
+                preferredRegex = "webrip",
+            )?.name,
+        )
+    }
+
+    @Test
+    fun invalidRegexIsIgnored() {
+        assertEquals(
+            "Movie.2024.1080p.WEB-DL.x264",
+            SmartAutoPlaySelector.selectBest(
+                streams = listOf(stream(name = "Movie.2024.1080p.WEB-DL.x264")),
+                device = device,
+                isEpisode = false,
+                preferredLanguages = emptyList(),
+                preferredRegex = "[invalid(regex",
+            )?.name,
         )
     }
 }

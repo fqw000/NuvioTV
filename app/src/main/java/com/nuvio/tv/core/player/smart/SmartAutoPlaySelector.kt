@@ -14,6 +14,18 @@ import kotlin.math.min
 internal object SmartAutoPlaySelector {
     private const val BINGE_GROUP_BONUS = 25.0
     private const val HEAVY_4K_MBPS = 40.0
+    /** Explicit user regex is a preference signal, never a hard filter in smart mode. */
+    private const val REGEX_PREFERENCE_BONUS = 18.0
+
+    /** Same label vocabulary REGEX_MATCH searches, so both modes honour the same text. */
+    private fun searchableText(stream: Stream): String = buildString {
+        append(stream.addonName).append(' ')
+        append(stream.name.orEmpty()).append(' ')
+        append(stream.title.orEmpty()).append(' ')
+        append(stream.description.orEmpty()).append(' ')
+        append(stream.getStreamUrl().orEmpty())
+        if (stream.isTorrent()) append(' ').append(stream.infoHash.orEmpty())
+    }
 
     internal data class Target(
         val lines: Int,
@@ -137,6 +149,14 @@ internal object SmartAutoPlaySelector {
         }
 
         score += languageScore(info.languages, preferred)
+
+        // Chinese addon labels are reliability/hint signals, not quality replacements.
+        // Keep them small so factual fields (instant, resolution, codec) still dominate.
+        if (info.isOfficial) score += 10.0
+        if (info.isPrimaryLine) score += 12.0
+        // HD alone implies at least 720p when no explicit resolution was parsed.
+        if (info.isHdLabel) score += 3.0
+
         if (info.isLowQuality) score -= 100.0
         return score
     }
@@ -158,10 +178,15 @@ internal object SmartAutoPlaySelector {
         isEpisode: Boolean,
         preferredLanguages: List<String>,
         preferredBingeGroup: String? = null,
+        preferredRegex: String? = null,
     ): List<RankedStream> {
         val runtimeSeconds = if (isEpisode) 45 * 60 else 120 * 60
         val target = target(device)
         val bingeGroup = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
+        // An invalid/blank user regex is simply ignored rather than aborting selection.
+        val userRegex = preferredRegex?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull()
+        }
         val playable = streams.filter { stream ->
             !stream.isExternal() && (
                 stream.getStreamUrl() != null ||
@@ -177,7 +202,14 @@ internal object SmartAutoPlaySelector {
             val bingeBonus = if (bingeGroup != null &&
                 stream.behaviorHints?.bingeGroup == bingeGroup
             ) BINGE_GROUP_BONUS else 0.0
-            RankedStream(stream, info, score(info, device, target, runtimeSeconds, preferredLanguages) + bingeBonus)
+            val regexBonus = if (userRegex != null &&
+                userRegex.containsMatchIn(searchableText(stream))
+            ) REGEX_PREFERENCE_BONUS else 0.0
+            RankedStream(
+                stream,
+                info,
+                score(info, device, target, runtimeSeconds, preferredLanguages) + bingeBonus + regexBonus
+            )
         }.sortedByDescending { it.score }
     }
 
@@ -187,11 +219,13 @@ internal object SmartAutoPlaySelector {
         isEpisode: Boolean,
         preferredLanguages: List<String>,
         preferredBingeGroup: String? = null,
+        preferredRegex: String? = null,
     ): Stream? = ranked(
         streams = streams,
         device = device,
         isEpisode = isEpisode,
         preferredLanguages = preferredLanguages,
         preferredBingeGroup = preferredBingeGroup,
+        preferredRegex = preferredRegex,
     ).firstOrNull()?.stream
 }

@@ -1512,6 +1512,7 @@ private suspend fun PlayerRuntimeController.selectEpisodeAutoPlayStream(
             device = SmartDeviceProfileReader.read(context),
             isEpisode = true,
             preferredLanguages = SmartAutoPlaySelector.preferredLanguages(settings),
+            preferredRegex = settings.streamAutoPlayRegex,
         )?.let { return it }
     }
     return StreamAutoPlaySelector.selectAutoPlayStream(
@@ -2213,6 +2214,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                         preferredBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) {
                             currentStreamBingeGroup
                         } else null,
+                        preferredRegex = playerSettings.streamAutoPlayRegex,
                     )?.let { return it }
                 }
                 return StreamAutoPlaySelector.selectAutoPlayStream(

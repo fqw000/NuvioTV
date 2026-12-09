@@ -31,6 +31,10 @@ internal data class SmartStreamInfo(
     val isLowQuality: Boolean,
     val languages: Set<String>,
     val audio: Set<String>,
+    /** Chinese addon labels: 主线路/官方/HD, normalised to ASCII before parsing. */
+    val isPrimaryLine: Boolean = false,
+    val isOfficial: Boolean = false,
+    val isHdLabel: Boolean = false,
 )
 
 /**

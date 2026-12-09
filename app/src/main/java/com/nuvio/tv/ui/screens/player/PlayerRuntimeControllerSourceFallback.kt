@@ -192,6 +192,7 @@ internal fun nextSourceFallbackCandidate(
             device = device,
             isEpisode = false,
             preferredLanguages = preferredLanguages,
+            preferredRegex = settings.streamAutoPlayRegex,
         )?.let { return it }
     }
     return StreamAutoPlaySelector.selectAutoPlayStream(

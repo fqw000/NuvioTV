@@ -733,6 +733,7 @@ class StreamScreenViewModel @Inject constructor(
                         isEpisode = season != null && episode != null,
                         preferredLanguages = SmartAutoPlaySelector.preferredLanguages(playerSettings),
                         preferredBingeGroup = persistedBingeGroup,
+                        preferredRegex = playerSettings.streamAutoPlayRegex,
                     )
                 }
                 val selectedAutoPlayStream = earlyBingeGroupMatch ?: smartSelection ?: legacySelection

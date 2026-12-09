@@ -897,7 +897,7 @@
     <string name="autoplay_mode_regex">自动播放正则表达式匹配</string>
     <string name="autoplay_stream_selection">自动流选择</string>
     <string name="autoplay_mode_smart">智能自动播放（最佳匹配）</string>
-    <string name="autoplay_mode_smart_desc">等待各来源返回，再按设备能力、语言偏好和即播状态选择最合适的流。</string>
+    <string name="autoplay_mode_smart_desc">等待各来源返回，再按设备能力、语言偏好和即播状态选择最合适的流；可设置正则表达式作为加分偏好。</string>
     <string name="autoplay_post_play_recommendations">播放后推荐</string>
     <string name="autoplay_post_play_recommendations_sub">在电影和剧集接近结束时显示推荐内容。</string>
     <string name="autoplay_post_play_movie_threshold">电影推荐时机</string>
@@ -930,6 +930,7 @@
     <string name="autoplay_allowed_plugins">允许的插件</string>
     <string name="autoplay_all_plugins">所有已启用的插件</string>
     <string name="autoplay_regex_placeholder">未设置模式。例如：4K|2160p|Remux</string>
+    <string name="autoplay_regex_smart_hint">智能模式下的可选偏好：匹配的流会获得加分，但不会被排除。</string>
     <string name="autoplay_regex_title">正则表达式模式</string>
     <string name="autoplay_no_items">没有可用的项目</string>
     <string name="autoplay_mode_manual_desc">始终显示来源列表，让我自己选择。</string>

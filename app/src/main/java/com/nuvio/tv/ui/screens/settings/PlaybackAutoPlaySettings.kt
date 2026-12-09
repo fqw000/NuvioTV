@@ -99,10 +99,19 @@ internal fun PlaybackStreamSelectionSection(
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
 
-    if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH ||
+        settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH
+    ) {
+        // The same pattern is a hard filter in REGEX_MATCH and a soft preference in SMART_MATCH.
+        val isSmartHint = settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH
         SettingsActionRow(
             title = stringResource(R.string.autoplay_regex_title),
-            subtitle = settings.streamAutoPlayRegex.ifBlank { stringResource(R.string.autoplay_regex_placeholder) },
+            subtitle = settings.streamAutoPlayRegex.ifBlank {
+                stringResource(
+                    if (isSmartHint) R.string.autoplay_regex_smart_hint
+                    else R.string.autoplay_regex_placeholder
+                )
+            },
             onClick = { onOpenDialog(PlaybackDialog.STREAM_REGEX) }
         )
     }
