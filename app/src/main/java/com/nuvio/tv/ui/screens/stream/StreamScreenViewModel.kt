@@ -716,7 +716,9 @@ class StreamScreenViewModel @Inject constructor(
                         preferBingeGroupInSelection = persistedBingeGroup != null
                     )
                 }
-                val smartSelection = if (!shouldAutoSelect || !playerSettings.streamAutoPlaySmartEnabled) {
+                val smartSelection = if (!shouldAutoSelect ||
+                    playerSettings.streamAutoPlayMode != StreamAutoPlayMode.SMART_MATCH
+                ) {
                     null
                 } else {
                     SmartAutoPlaySelector.selectBest(

@@ -94,15 +94,9 @@ internal fun PlaybackStreamSelectionSection(
             StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
             StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
             StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
+            StreamAutoPlayMode.SMART_MATCH -> stringResource(R.string.autoplay_mode_smart)
         },
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
-    )
-
-    SettingsToggleRow(
-        title = stringResource(R.string.autoplay_smart_title),
-        subtitle = stringResource(R.string.autoplay_smart_sub),
-        checked = settings.streamAutoPlaySmartEnabled,
-        onToggle = { onUpdate { setStreamAutoPlaySmartEnabled(!settings.streamAutoPlaySmartEnabled) } }
     )
 
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
@@ -500,7 +494,8 @@ private fun StreamAutoPlayModeDialog(
     val options = listOf(
         SettingsPickerOption(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
         SettingsPickerOption(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
+        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc)),
+        SettingsPickerOption(StreamAutoPlayMode.SMART_MATCH, stringResource(R.string.autoplay_mode_smart), stringResource(R.string.autoplay_mode_smart_desc))
     )
 
     SettingsSingleChoiceDialog(
@@ -510,7 +505,7 @@ private fun StreamAutoPlayModeDialog(
         onOptionSelected = onModeSelected,
         onDismiss = onDismiss,
         width = 460.dp,
-        maxHeight = 320.dp
+        maxHeight = 400.dp
     )
 }
 

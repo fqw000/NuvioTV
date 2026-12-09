@@ -896,8 +896,8 @@
     <string name="autoplay_mode_first">自动播放第一个来源</string>
     <string name="autoplay_mode_regex">自动播放正则表达式匹配</string>
     <string name="autoplay_stream_selection">自动流选择</string>
-    <string name="autoplay_smart_title">智能自动播放（最佳匹配）</string>
-    <string name="autoplay_smart_sub">等待各来源返回，再按设备能力、语言偏好和即播状态选择最合适的流。</string>
+    <string name="autoplay_mode_smart">智能自动播放（最佳匹配）</string>
+    <string name="autoplay_mode_smart_desc">等待各来源返回，再按设备能力、语言偏好和即播状态选择最合适的流。</string>
     <string name="autoplay_post_play_recommendations">播放后推荐</string>
     <string name="autoplay_post_play_recommendations_sub">在电影和剧集接近结束时显示推荐内容。</string>
     <string name="autoplay_post_play_movie_threshold">电影推荐时机</string>

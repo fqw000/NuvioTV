@@ -1500,7 +1500,7 @@ private suspend fun PlayerRuntimeController.selectEpisodeAutoPlayStream(
     streams: List<Stream>
 ): Stream? {
     val installedAddonNames = streamAddonsFor(video.id).map { it.displayName }.toSet()
-    if (settings.streamAutoPlaySmartEnabled) {
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH) {
         SmartAutoPlaySelector.selectBest(
             streams = StreamAutoPlaySelector.scopedStreams(
                 streams = streams,
@@ -2198,7 +2198,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     preferredServerNames
                 )
                 val allStreams = orderedStreams.flatMap { it.streams }
-                if (playerSettings.streamAutoPlaySmartEnabled) {
+                if (playerSettings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH) {
                     SmartAutoPlaySelector.selectBest(
                         streams = StreamAutoPlaySelector.scopedStreams(
                             streams = allStreams,

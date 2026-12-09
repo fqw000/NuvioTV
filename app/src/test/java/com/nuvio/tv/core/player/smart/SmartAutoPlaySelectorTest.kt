@@ -1,10 +1,15 @@
 package com.nuvio.tv.core.player.smart
 
+import com.nuvio.tv.core.player.StreamAutoPlayPolicy
+import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import com.nuvio.tv.domain.model.StreamDebridCacheState
 import com.nuvio.tv.domain.model.StreamDebridCacheStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SmartAutoPlaySelectorTest {
@@ -140,6 +145,18 @@ class SmartAutoPlaySelectorTest {
                 isEpisode = false,
                 preferredLanguages = emptyList(),
             )?.name,
+        )
+    }
+
+    @Test
+    fun smartModeEnablesAutoPlayWithoutLegacySelector() {
+        val settings = PlayerSettings(streamAutoPlayMode = StreamAutoPlayMode.SMART_MATCH)
+        assertTrue(StreamAutoPlayPolicy.isEffectivelyEnabled(settings))
+
+        val fallback = settings.copy(streamAutoPlayFallbackOnFailure = true)
+        assertTrue(fallback.streamAutoPlayFallbackActive)
+        assertFalse(
+            fallback.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL).streamAutoPlayFallbackActive
         )
     }
 }

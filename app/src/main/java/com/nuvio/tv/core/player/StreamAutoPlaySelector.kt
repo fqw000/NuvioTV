@@ -179,6 +179,8 @@ object StreamAutoPlaySelector {
 
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
+            // Smart selection is handled by SmartAutoPlaySelector at the call sites.
+            StreamAutoPlayMode.SMART_MATCH -> null
             StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { isPlayable(it) }
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
