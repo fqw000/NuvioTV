@@ -1,6 +1,6 @@
 # 自动流选择（Auto Play）说明
 
-本文面向 MiTV4A 移植分支（`feat/smart-autoplay`），说明「设置 → 播放 → 播放设置 → Stream Selection」下四种自动流选择模式的行为、Smart 模式的评分规则、与用户自定义正则表达式的关系，以及 API 23 适配与验证方式。
+本文面向 MiTV4A 移植分支（`mitv4a-porting`），说明「设置 → 播放 → 播放设置 → Stream Selection」下四种自动流选择模式的行为、Smart 模式的评分规则、与用户自定义正则表达式的关系，以及 API 23 适配与验证方式。
 
 ---
 

@@ -427,7 +427,7 @@ Rows:
 - Stream selection
   - Essential label: Manual selection or Auto-play first result.
   - Maps to `StreamAutoPlayMode.MANUAL` and `StreamAutoPlayMode.FIRST_STREAM`.
-  - Hide regex mode.
+  - Hide regex and smart modes (`REGEX_MATCH` / `SMART_MATCH`).
 
 - Auto-play next episode
   - Maps to `streamAutoPlayNextEpisodeEnabled`.

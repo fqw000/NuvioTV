@@ -2,15 +2,15 @@
 
 ## 1. 概述
 
-本项目将开源媒体客户端 NuvioTV（上游 `NuvioMedia/NuvioTV`，工作 fork `fqw000/NuvioTV`，分支 `mitv4a-porting`）从官方要求的 Android 7.0+（minSdk 24）降级移植到 Android 6.0.1（API 23），目标设备为小米电视 4A。移植涵盖构建配置、Java 8 默认方法脱糖、TLS 信任链、插件 JavaScript 运行时（QuickJS）、TMDB 网络连通性、元数据路由、遥控器交互等多个子系统。在移植基础上，进一步完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索增强（A-Z 软键盘 + 热门搜索 + 拼音/联想）等产品化功能。
+本项目将开源媒体客户端 NuvioTV（上游 `NuvioMedia/NuvioTV`，工作 fork `fqw000/NuvioTV`，分支 `mitv4a-porting`）从官方要求的 Android 7.0+（minSdk 24）降级移植到 Android 6.0.1（API 23），目标设备为小米电视 4A。移植涵盖构建配置、Java 8 默认方法脱糖、TLS 信任链、插件 JavaScript 运行时（QuickJS）、TMDB 网络连通性、元数据路由、遥控器交互等多个子系统。在移植基础上，进一步完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索增强（QWERTY 软键盘 + 热门搜索 + 拼音/联想 + 单字搜索）、智能自动选流（`SMART_MATCH`）等产品化功能。
 
-截至本报告撰写，fork 仅保留一个分支，历史分支已收敛：
+截至本报告撰写，工作已收敛到 `mitv4a-porting` 主线：
 
 | 分支 | 头提交 | 状态 |
 |---|---|---|
-| `mitv4a-porting` | `753ef17d7` | 设备端日常使用，已验证 |
+| `mitv4a-porting` | `3a138b25f` | 设备端日常使用，已验证 |
 
-原 `mitv4a-upgrade`（上游合并验证）与 `dev` 分支已完成使命并删除，全部工作收敛到 `mitv4a-porting`。设备端已安装运行，流解析与播放验证通过。
+`feat/smart-autoplay`（智能自动选流）已并入主线、分支尚未删除；原 `mitv4a-upgrade`（上游合并验证）与 `dev` 分支已完成使命并删除。设备端已安装运行，流解析与播放验证通过。
 
 ## 2. 目标与范围
 
@@ -186,16 +186,29 @@
 
 设置页折叠分组的表头原本显示「开启/关闭」，会被误读为功能开关；实为折叠/展开状态指示。中文文案改为「展开/收起」，英文对应「Expand/Collapse」，消除与功能开关的歧义（`6c61ee21c`）。
 
-### 5.17 TVBox 式搜索增强（软键盘 + 热门搜索 + 拼音/联想）
+### 5.17 TVBox 式搜索增强（软键盘 + 热门搜索 + 拼音/联想 + 单字搜索）
 
-按 TVBox 的交互范式重构搜索页（`dd7a54540`、`62311fc80`、`fc39d093b`、`b8e55f9c3`、`753ef17d7`）：
+按 TVBox 的交互范式重构搜索页（`dd7a54540`…`390c322bb` 系列）。最终交互模型：
 
-- **恢复系统输入法**：移除输入框 `readOnly`，点击输入框正常调起软键盘；同时保留 D-pad 下的内置 A-Z/0-9 软键盘（搜索/清空/删除键）。
-- **显式搜索流**：输入时**不**即时执行搜索，也不拉结果；仅在按下「搜索」、选中热门词/联想词或键盘回车时才提交查询（`MIN_SEARCH_QUERY_LENGTH=2`）。
-- **热门搜索默认内容**：从腾讯热榜接口 `pbaccess.video.qq.com/.../getSearchHotListHttp` 拉取 **0 热搜 / 1 电影 / 2 电视剧** 三频道各 50 条，轮询合并去重后取前 30 条作为默认热门池，保证电影与剧集都出现。接口需带 `v.qq.com` 的 `Referer`（缺失时静默返回空），参数名严格区分大小写（`ChannelID`/`PageSize`/`PageNum`/`SceneID=2`），解析路径 `data.Results[].Result.ListInfo[].Query`。接口不可达时回退到 addon 目录（电影/剧集轮询）。
-- **输入联想（服务端拼音）**：输入时调用 aiseet 智能联想接口 `tv.aiseet.atianqi.com/.../get_search_smart_box`（TVBox 同款），服务端按拼音/首字母返回中文片名（如 `ys` → 妖神记），显示为「猜你想搜」；接口为空或不可达时回退到本地 pinyin4j 拼音过滤热门列表。
-- **依赖**：拼音库改用 `com.belerweb:pinyin4j:2.5.1`（Maven Central，替代 CI 无法解析的 TinyPinyin）。
+- **显式搜索流**：输入时不即时执行搜索、不拉结果；仅在「搜索」键、热门词/联想词或键盘回车时提交。最小查询长度 `MIN_SEARCH_QUERY_LENGTH=1`——单个汉字或单个英文字母即可执行搜索（早期误设为 2，导致单字点「搜索」无响应，已修复）。
+- **双输入方式**：系统输入法 + D-pad 内置软键盘并存。输入框默认 `readOnly`，按确认键（DPAD_CENTER）进入编辑态并调起系统软键盘，返回键退出编辑态并收起；内置软键盘为 **QWERTY 三行字母 + 右侧数字小键盘**（搜索/清空/删除键）。
+- **内置键盘显示规则**：焦点在输入框或内置键盘内时保持显示（`submittedQuery.isBlank() || isSearchFieldFocused || isSearchKeyboardFocused`），焦点移到结果区才自动隐藏；避免从输入框下移焦点时键盘中途消失。
+- **热门搜索**：腾讯热榜 `pbaccess.video.qq.com/.../getSearchHotListHttp`（0 热搜 / 1 电影 / 2 电视剧三频道各 50 条，合并去重取前 30）；需 `v.qq.com` 的 `Referer`，参数严格区分大小写（`ChannelID/PageSize/PageNum/SceneID=2`），解析 `data.Results[].Result.ListInfo[].Query`；不可达时回退 addon 目录。
+- **输入联想（服务端拼音）**：aiseet 接口 `tv.aiseet.atianqi.com/.../get_search_smart_box`（TVBox 同款），按拼音/首字母返回中文片名（如 `ys` → 妖神记），显示为「猜你想搜」；为空或不可达时回退本地 pinyin4j 拼音过滤。
+- **历史与布局**：热门 / 联想 / 搜索历史各 3 行横向滚动，`MAX_HOT_SEARCHES=MAX_SMART_SUGGESTIONS=MAX_RECENT_SEARCHES=30`；搜索历史支持「选择删除」模式。
+- **依赖**：拼音库 `com.belerweb:pinyin4j:2.5.1`（Maven Central，替代 CI 无法解析的 TinyPinyin）。
 - 注意：腾讯热榜与 aiseet 联想均为外部第三方接口，任一不可达时功能自动降级，不影响基础搜索。
+
+### 5.18 智能自动选流（Smart Auto Play）
+
+在「设置 → 播放 → 播放设置 → Stream Selection」新增第四种模式 `SMART_MATCH`（`e47894cbf`、`66f352b6d`、`35c2116ac`，已并入主线）：
+
+- **单一时钟源**：智能自动播放不是独立开关，而是 `StreamAutoPlayMode` 的第四个取值，与 MANUAL / FIRST_STREAM / REGEX_MATCH 互斥，共用 Stream source 范围、超时、首选音频语言、失败换源与下一集沿用 release group 等既有设置；同时迁移旧验证包遗留的「smart 开关」存储位。
+- **评分选流**：来源返回（或超时）后，对可播流按「即时可用 > 分辨率 > 码率甜区 > 编码/HDR > 片源质量 > 音频/语言 > 标签/正则偏好」逐流打分取最高分；事实字段主导，标签与正则只做小幅修正。
+- **设备画像**：探测 HEVC/AV1 硬解、4K Main10、Dolby Vision、显示行数、内存档位、计费网络，派生目标分辨率与码率甜区；能力读取失败均保守兜底。
+- **中文流标签归一化**：蓝光原盘/杜比视界/主线路/官方/高清/超清 等中文标签先归一为 ASCII token 再进解析器，官方/主线路另有小加分；`streamAutoPlayRegex` 在 SMART_MATCH 下复用为软加分（+18，不排除流），在 REGEX_MATCH 下仍为硬过滤。
+- **三条选择路径**：首播、下一集、失败换源共用同一 `SmartAutoPlaySelector`，评分口径一致。
+- **验证**：纯 JVM 单测 `SmartAutoPlaySelectorTest`（即时缓存优先、低配降 4K、语言偏好、中文标签、正则翻转、无效正则忽略等），CI 测试命令含 `--tests '*SmartAutoPlaySelector*'`；详见 `AUTO_PLAY.md`。
 
 ## 6. CI/CD 与构建产物
 
@@ -210,7 +223,7 @@
 
 基线（上游 dev）：`d2eeb3d0` fix(android): mark wifi as optional
 
-### 7.1 `mitv4a-porting`（唯一分支，自基线起）
+### 7.1 `mitv4a-porting`（主线，自基线起）
 
 | 提交 | 说明 |
 |---|---|
@@ -250,6 +263,26 @@
 | `fc39d093b` | feat(search+layout): 显式搜索流、电影+剧集热门混合、目录排序 |
 | `b8e55f9c3` | feat(search): TVBox 智能联想（服务端拼音） |
 | `753ef17d7` | feat(search): 腾讯多频道热榜 + 修复 suspend 编译错误 |
+| `9cd43e13f` | docs: 更新移植报告（搜索/目录/supporter/h5e） |
+| `fa3809b52` | test(search): 补 okHttpClient 到 SearchViewModel 单测 |
+| `22f8c734a` | test(search): 搜索单测对齐显式搜索流 |
+| `a1f707345` | feat(search): TVBox 式提示布局、清空修复、键盘自动隐藏 |
+| `cd039c529` | feat(search): 删除模式最后一项自动退出、IME 显示时隐藏内置键盘 |
+| `f14dfb0aa` | fix(search): 改用 `WindowInsets.isImeVisible` 判定 IME 可见 |
+| `774cfbfc3` | fix(search): 为 IME 可见性补 `@OptIn(ExperimentalLayoutApi)` |
+| `e8edc4dd7` | fix(search): 恢复 A-Z 键盘、删除模式焦点、下移进结果、移除空提示 |
+| `0dc3d1d9c` | fix(search): 忽略 IME 重复提交，保留提交后的结果焦点 |
+| `ade8e0bc2` | fix(search): 输入框默认只读、确认键进入编辑态 |
+| `4ec4b3f04` | fix(search): 修正 `return@label` 编译错误 |
+| `16bdfab33` | fix(search): 输入框聚焦时保持内置键盘可见 |
+| `5b7dbde7d` | feat(search): 历史横向滚动 + 热门/联想/历史上限提升到 30 |
+| `13132cb40` | fix(search): SearchViewModel companion 改为 internal |
+| `390c322bb` | fix(search): 单字搜索 + 键盘焦点保持 + QWERTY 布局 + 提示区收紧 |
+| `e47894cbf` | feat: Smart 自动选流（API 23 设备画像 + 评分） |
+| `66f352b6d` | refactor: Smart 自动播放并入 Stream Selection 模式（SMART_MATCH） |
+| `35c2116ac` | feat: 中文流标签归一化 + 正则软偏好 |
+| `ab4d161b4` | merge: 智能自动播放并入 mitv4a-porting（feat/smart-autoplay 头 `35c2116ac`） |
+| `3a138b25f` | docs: README 增加 MiTV4A 章节与本地文档索引 |
 
 ### 7.2 已删除分支
 
@@ -300,7 +333,15 @@
 | #33 | mitv4a-porting | success | 拼音库换 pinyin4j（`62311fc80`） |
 | #34 | mitv4a-porting | success | 显式搜索流 + 目录排序（`fc39d093b`） |
 | #35 | mitv4a-porting | failure | 智能联想（`b8e55f9c3`，withContext 漏 suspend） |
-| #36 | mitv4a-porting | 待结果 | 腾讯热榜 + suspend 修复（`753ef17d7`） |
+| #36 | mitv4a-porting | failure | 腾讯热榜 + suspend 修复（`753ef17d7`）；单测缺 okHttpClient 参数，`fa3809b52` 修复 |
+| #45 | mitv4a-porting | success | 搜索 `return@label` 修复（`4ec4b3f04`） |
+| #47 | mitv4a-porting | failure | companion 私有致测试编译失败（`5b7dbde7d`） |
+| #48 | mitv4a-porting | success | companion 改 internal（`13132cb40`） |
+| #49 | feat/smart-autoplay | success | Smart 自动选流首版（`e47894cbf`） |
+| #50 | feat/smart-autoplay | success | Smart 并入 Stream Selection 模式（`66f352b6d`） |
+| #52 | mitv4a-porting | success | 单字搜索 + QWERTY 键盘 + 提示区收紧（`390c322bb`） |
+| #53 | feat/smart-autoplay | success | 中文流标签归一化 + 正则软偏好（`35c2116ac`） |
+| #54 | mitv4a-porting | success | README 文档（`3a138b25f`，最终头，含 Smart 合并） |
 
 > run 号 20–30 及更早的 h5e 解密系列改动均编译通过（`414fb2562` 起）；上表只列关键节点。
 
@@ -335,6 +376,6 @@
 
 ## 12. 结论
 
-本次移植已将 NuvioTV 从 minSdk 24 成功降级至 API 23 并适配小米电视 4A。除构建、TLS、QuickJS 插件运行时（真异步 fetch/abort/setTimeout）、TMDB 连通、元数据路由、独立 ID provider 触发与遥控器交互外，又完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索（软键盘 + 腾讯热门搜索 + 服务端拼音联想）等产品化功能，设备端运行与播放验证通过。剩余失败主要集中于个别 provider 站点的反爬/网络阻断与 QuickJS 的语法能力边界，属可继续增量治理的范畴。
+本次移植已将 NuvioTV 从 minSdk 24 成功降级至 API 23 并适配小米电视 4A。除构建、TLS、QuickJS 插件运行时（真异步 fetch/abort/setTimeout）、TMDB 连通、元数据路由、独立 ID provider 触发与遥控器交互外，又完成了 CCTV h5e 原生解密、会员装饰功能全员开放、首页目录开关与排序、TVBox 式搜索（软键盘 + 腾讯热门搜索 + 服务端拼音联想 + 单字搜索）、智能自动选流（`SMART_MATCH`：按设备能力/即时可用/语言/中文流标签评分）等产品化功能，设备端运行与播放验证通过，CI fullDebug/fullRelease 编译通过。剩余失败主要集中于个别 provider 站点的反爬/网络阻断与 QuickJS 的语法能力边界，属可继续增量治理的范畴。
 
-当前 `mitv4a-porting` 是唯一分支，头提交 `753ef17d7`；原 `mitv4a-upgrade` / `dev` 分支已删除，后续上游大更新时按需从主线重新拉取合并。
+当前 `mitv4a-porting` 是唯一活跃主线，头提交 `3a138b25f`；`feat/smart-autoplay` 已合并但尚未删除，定稿后可清理。原 `mitv4a-upgrade` / `dev` 分支已删除，后续上游大更新时按需从主线重新拉取合并。
