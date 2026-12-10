@@ -9,6 +9,7 @@ import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
+import com.nuvio.tv.core.player.smart.filterDeviceDecodableStreams
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
@@ -1516,14 +1517,13 @@ private suspend fun PlayerRuntimeController.selectEpisodeAutoPlayStream(
         )?.let { return it }
     }
     return StreamAutoPlaySelector.selectAutoPlayStream(
-        streams = streams,
+        streams = filterDeviceDecodableStreams(streams, SmartDeviceProfileReader.read(context)),
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
         source = settings.streamAutoPlaySource,
         installedAddonNames = installedAddonNames,
         selectedAddons = settings.streamAutoPlaySelectedAddons,
-        selectedPlugins = settings.streamAutoPlaySelectedPlugins,
-        device = SmartDeviceProfileReader.read(context)
+        selectedPlugins = settings.streamAutoPlaySelectedPlugins
     )
 }
 
@@ -2219,7 +2219,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     )?.let { return it }
                 }
                 return StreamAutoPlaySelector.selectAutoPlayStream(
-                    streams = allStreams,
+                    streams = filterDeviceDecodableStreams(allStreams, SmartDeviceProfileReader.read(context)),
                     mode = effectiveMode,
                     regexPattern = effectiveRegex,
                     source = effectiveSource,
@@ -2232,8 +2232,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                         null
                     },
                     preferBingeGroupInSelection = playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode,
-                    bingeGroupOnly = bingeGroupOnlyManualMode,
-                    device = SmartDeviceProfileReader.read(context)
+                    bingeGroupOnly = bingeGroupOnlyManualMode
                 )
             }
 
@@ -2267,7 +2266,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 }
                 // Early fallback: binge group alone
                 return StreamAutoPlaySelector.selectAutoPlayStream(
-                    streams = allStreams,
+                    streams = filterDeviceDecodableStreams(allStreams, SmartDeviceProfileReader.read(context)),
                     mode = effectiveMode,
                     regexPattern = effectiveRegex,
                     source = effectiveSource,
@@ -2276,8 +2275,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     selectedPlugins = effectiveSelectedPlugins,
                     preferredBingeGroup = currentStreamBingeGroup,
                     preferBingeGroupInSelection = true,
-                    bingeGroupOnly = true,
-                    device = SmartDeviceProfileReader.read(context)
+                    bingeGroupOnly = true
                 )
             }
 

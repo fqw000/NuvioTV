@@ -19,6 +19,7 @@ import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
+import com.nuvio.tv.core.player.smart.filterDeviceDecodableStreams
 import com.nuvio.tv.core.tracking.TrackingMediaKind
 import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingScrobbleCoordinator
@@ -683,7 +684,7 @@ class StreamScreenViewModel @Inject constructor(
                     } else null
                     // Fall back to binge group alone
                     bingeAndFilename ?: bingeAndInfoHash ?: StreamAutoPlaySelector.selectAutoPlayStream(
-                        streams = allStreams,
+                        streams = filterDeviceDecodableStreams(allStreams, SmartDeviceProfileReader.read(context)),
                         mode = playerSettings.streamAutoPlayMode,
                         regexPattern = playerSettings.streamAutoPlayRegex,
                         source = playerSettings.streamAutoPlaySource,
@@ -692,8 +693,7 @@ class StreamScreenViewModel @Inject constructor(
                         selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
                         preferredBingeGroup = persistedBingeGroup,
                         preferBingeGroupInSelection = true,
-                        bingeGroupOnly = true,
-                        device = SmartDeviceProfileReader.read(context)
+                        bingeGroupOnly = true
                     )
                 } else null
 
@@ -706,7 +706,7 @@ class StreamScreenViewModel @Inject constructor(
                     null
                 } else {
                     StreamAutoPlaySelector.selectAutoPlayStream(
-                        streams = allStreams,
+                        streams = filterDeviceDecodableStreams(allStreams, SmartDeviceProfileReader.read(context)),
                         mode = playerSettings.streamAutoPlayMode,
                         regexPattern = playerSettings.streamAutoPlayRegex,
                         source = playerSettings.streamAutoPlaySource,
@@ -714,8 +714,7 @@ class StreamScreenViewModel @Inject constructor(
                         selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
                         selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
                         preferredBingeGroup = persistedBingeGroup,
-                        preferBingeGroupInSelection = persistedBingeGroup != null,
-                        device = SmartDeviceProfileReader.read(context)
+                        preferBingeGroupInSelection = persistedBingeGroup != null
                     )
                 }
                 val smartSelection = if (!shouldAutoSelect ||
@@ -936,7 +935,7 @@ class StreamScreenViewModel @Inject constructor(
                                 )
                                 val allStreams = orderedStreams.flatMap { it.streams }
                                 val earlyMatch = StreamAutoPlaySelector.selectAutoPlayStream(
-                                    streams = allStreams,
+                                    streams = filterDeviceDecodableStreams(allStreams, SmartDeviceProfileReader.read(context)),
                                     mode = playerSettings.streamAutoPlayMode,
                                     regexPattern = playerSettings.streamAutoPlayRegex,
                                     source = playerSettings.streamAutoPlaySource,
@@ -945,8 +944,7 @@ class StreamScreenViewModel @Inject constructor(
                                     selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
                                     preferredBingeGroup = persistedBingeGroup,
                                     preferBingeGroupInSelection = true,
-                                    bingeGroupOnly = true,
-                                    device = SmartDeviceProfileReader.read(context)
+                                    bingeGroupOnly = true
                                 )
                                 if (earlyMatch != null) {
                                     resolvedAutoPlayTarget = true
