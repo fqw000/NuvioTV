@@ -542,7 +542,8 @@ fun <T> TvReorderList(
 
     CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
         BoxWithConstraints(modifier = modifier) {
-            val viewportPx = if (constraints.hasBoundedHeight) {
+            val hasBoundedHeight = constraints.hasBoundedHeight
+            val viewportPx = if (hasBoundedHeight) {
                 constraints.maxHeight.toFloat()
             } else {
                 0f
@@ -589,7 +590,13 @@ fun <T> TvReorderList(
                             placeable.place(0, 0)
                         }
                     }
-                    .verticalScroll(scrollState)
+                    .then(
+                        if (hasBoundedHeight) {
+                            Modifier.verticalScroll(scrollState)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .onPreviewKeyEvent { event ->
                         val native = event.nativeKeyEvent
                         if (movingKey == null && native.action == KeyEvent.ACTION_DOWN) {
