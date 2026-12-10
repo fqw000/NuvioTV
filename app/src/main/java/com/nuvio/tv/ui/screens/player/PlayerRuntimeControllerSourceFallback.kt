@@ -7,6 +7,7 @@ import com.nuvio.tv.core.player.StreamAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartAutoPlaySelector
 import com.nuvio.tv.core.player.smart.SmartDeviceProfile
 import com.nuvio.tv.core.player.smart.SmartDeviceProfileReader
+import com.nuvio.tv.core.player.smart.filterDeviceDecodableStreams
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.domain.model.Stream
@@ -79,12 +80,15 @@ internal fun PlayerRuntimeController.showErrorUnlessSourceFallback(errorMessage:
  *
  * Returns `true` when a fallback was started and the error must not be shown yet.
  */
-internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMessage: String): Boolean {
+internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(
+    errorMessage: String,
+    allowManualSource: Boolean = false,
+): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     if (!streamAutoPlayFallbackActive || autoSwitchInternalPlayerOnErrorEnabled) return false
     if (hasRenderedFirstFrame && !tunneledFirstFrameAssumed) return false
     val failedUrl = currentStreamUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
+    if (failedUrl.isBlank() || (!allowManualSource && failedUrl != autoSelectedSourceUrl)) return false
     if (sourceFallbackAttempts >= streamAutoPlayFallbackMaxSources) {
         // The last source tried was saved for reuse when it started playing, but it failed.
         streamCacheKey?.let { key -> scope.launch { streamLinkCacheDataStore.remove(key) } }
@@ -180,10 +184,11 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonName == failedAddonName &&
                 stream.getEffectiveInfoHash().equals(failedInfoHash, ignoreCase = true))
     }
+    val decodable = filterDeviceDecodableStreams(untried, device)
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_MATCH && device != null) {
         SmartAutoPlaySelector.selectBest(
             streams = StreamAutoPlaySelector.scopedStreams(
-                streams = untried,
+                streams = decodable,
                 source = settings.streamAutoPlaySource,
                 installedAddonNames = installedAddonNames,
                 selectedAddons = settings.streamAutoPlaySelectedAddons,
@@ -196,7 +201,7 @@ internal fun nextSourceFallbackCandidate(
         )?.let { return it }
     }
     return StreamAutoPlaySelector.selectAutoPlayStream(
-        streams = untried,
+        streams = decodable,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
         source = settings.streamAutoPlaySource,

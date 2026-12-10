@@ -197,7 +197,8 @@ internal object SmartAutoPlaySelector {
                 )
         }
         val infos = playable.map { it to SmartStreamQuality.read(it) }
-        val candidates = infos.filter { it.second.instant != SmartInstant.NO }.ifEmpty { infos }
+        val decodable = infos.filter { it.second.isDeviceDecodable(device) }
+        val candidates = decodable.filter { it.second.instant != SmartInstant.NO }.ifEmpty { decodable }
         return candidates.map { (stream, info) ->
             val bingeBonus = if (bingeGroup != null &&
                 stream.behaviorHints?.bingeGroup == bingeGroup

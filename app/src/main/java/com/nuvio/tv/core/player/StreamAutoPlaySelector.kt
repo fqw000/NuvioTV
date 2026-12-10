@@ -1,6 +1,8 @@
 package com.nuvio.tv.core.player
 
 import com.nuvio.tv.core.build.AppFeaturePolicy
+import com.nuvio.tv.core.player.smart.SmartDeviceProfile
+import com.nuvio.tv.core.player.smart.filterDeviceDecodableStreams
 import com.nuvio.tv.core.usenet.BuiltInUsenetService
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
@@ -145,16 +147,20 @@ object StreamAutoPlaySelector {
         selectedPlugins: Set<String>,
         preferredBingeGroup: String? = null,
         preferBingeGroupInSelection: Boolean = false,
-        bingeGroupOnly: Boolean = false
+        bingeGroupOnly: Boolean = false,
+        device: SmartDeviceProfile? = null
     ): Stream? {
         if (streams.isEmpty()) return null
 
-        val candidateStreams = scopedStreams(
-            streams = streams,
-            source = source,
-            installedAddonNames = installedAddonNames,
-            selectedAddons = selectedAddons,
-            selectedPlugins = selectedPlugins,
+        val candidateStreams = filterDeviceDecodableStreams(
+            streams = scopedStreams(
+                streams = streams,
+                source = source,
+                installedAddonNames = installedAddonNames,
+                selectedAddons = selectedAddons,
+                selectedPlugins = selectedPlugins,
+            ),
+            device = device,
         )
         // Binge group matching takes priority over mode and source filters — even in MANUAL mode,
         // a persisted binge group should auto-play without showing the picker.

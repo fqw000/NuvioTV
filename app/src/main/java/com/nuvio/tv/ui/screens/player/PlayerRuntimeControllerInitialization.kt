@@ -1655,7 +1655,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
 
-                        if ((error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                        val isVideoDecodeFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                            error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                            error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+                        if ((isVideoDecodeFailure ||
                              error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK) &&
                             !autoSwitchInternalPlayerOnErrorEnabled) {
                             // Video decoder failures used to consume the safe-audio budget.
@@ -1666,6 +1669,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 MimeTypes.isAudio(failingMime)
                             if (audioRendererFailed) {
                                 if (tryNextAudioFallbackStep(currentPosition)) return
+                            } else if (isVideoDecodeFailure) {
+                                // Video codec failed (e.g. 4K AV1 software decode without an AV1
+                                // decoder). Fall back to another source even when this one was
+                                // picked manually, so a decodable source replaces the broken one.
+                                if (tryFallbackToNextSourceAfterError(detailedError, allowManualSource = true)) return
                             }
                         }
 
